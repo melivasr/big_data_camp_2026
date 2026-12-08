@@ -74,7 +74,7 @@ git push origin --delete feature/tokenizador-bpe
 ```
 
 El `--no-ff` crea siempre el merge commit, así cada tema queda agrupado en el
-historial y se puede revertir de una vez. Avisen al equipo cuando integren.
+historial y se puede revertir de una vez.
 
 ---
 
