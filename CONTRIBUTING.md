@@ -39,8 +39,9 @@ git switch -c develop
 git push -u origin develop
 ```
 
-En GitHub (*Settings → Branches*) se recomienda proteger `main` y `develop`:
-exigir pull request y al menos una aprobación.
+No se usan pull requests: las ramas se integran en local con `git merge --no-ff`
+(sección 2). En GitHub (*Settings → Branches*) se puede proteger `main` y `develop`
+contra `push --force` y contra el borrado, sin exigir pull request.
 
 ---
 
@@ -58,23 +59,22 @@ git switch -c feature/tokenizador-bpe
 git add src/tokenizer.py
 git commit -m "feat(tokenizer): add byte-pair merge loop"
 
-# 4. Antes de abrir el PR, traer lo último de develop
+# 4. Antes de integrar, traer lo último de develop a tu rama
 git fetch origin
 git merge origin/develop        # resolver conflictos aquí, en tu rama
 
-# 5. Subir la rama y abrir el pull request hacia develop
-git push -u origin feature/tokenizador-bpe
-```
-
-En GitHub: **Pull request → base: `develop`**. Otra persona del equipo lo revisa y
-lo integra con **"Create a merge commit"** y borra la rama.
-
-Después, en local:
-
-```bash
+# 5. Integrar a develop con merge commit (sin pull request)
 git switch develop && git pull
+git merge --no-ff feature/tokenizador-bpe
+git push origin develop
+
+# 6. Borrar la rama, en local y en GitHub si la subiste
 git branch -d feature/tokenizador-bpe
+git push origin --delete feature/tokenizador-bpe
 ```
+
+El `--no-ff` crea siempre el merge commit, así cada tema queda agrupado en el
+historial y se puede revertir de una vez. Avisen al equipo cuando integren.
 
 ---
 
@@ -102,20 +102,19 @@ chore(slurm): add GPU job script for kabre
 
 ---
 
-## 4. Pull requests
+## 4. Integración a `develop`
 
+- No se usan pull requests. Cada rama se integra con `git merge --no-ff` (sección 2).
 - Destino: **siempre `develop`** (salvo la integración a `main`, ver sección 5).
-- Título con el mismo formato que un commit.
-- Descripción breve: qué hace, cómo probarlo y, si aplica, qué métrica mejoró.
-- Mínimo **una revisión** de otra persona del equipo.
-- No se integra un PR que rompa la ejecución de los notebooks o scripts principales.
-- PRs pequeños: es mejor tres PRs de 50 líneas que uno de 600.
+- Antes de integrar, la rama debe pasar `ruff` y los notebooks o scripts principales
+  deben correr de principio a fin. No se integra nada que los rompa.
+- Ramas pequeñas: es mejor integrar tres ramas de 50 líneas que una de 600.
 
 ---
 
 ## 5. Integración a `main` y calendario de la semana
 
-`develop` → `main` se integra por pull request cuando el estado es demostrable.
+`develop` → `main` se integra con `git merge --no-ff` cuando el estado es demostrable.
 Cada integración se marca con una etiqueta:
 
 | Momento | Qué se integra a `main` | Etiqueta |
@@ -128,7 +127,7 @@ Cada integración se marca con una etiqueta:
 
 ```bash
 git switch main && git pull
-git merge --no-ff origin/develop    # o por PR en GitHub
+git merge --no-ff origin/develop
 git tag -a v0.1-dia1 -m "Day 1: tokenizer and knowledge graph"
 git push origin main --tags
 ```
@@ -170,7 +169,7 @@ Los notebooks generan conflictos difíciles de resolver. Para evitarlo:
   antes del commit: `ruff check . && ruff format .`
 - Funciones reutilizables en módulos (`src/`), exploración en notebooks (`notebooks/`).
 - Fijar semillas aleatorias en experimentos para que los resultados sean reproducibles.
-- Las dependencias nuevas se agregan a `requirements.txt` en el mismo PR que las usa.
+- Las dependencias nuevas se agregan a `requirements.txt` en la misma rama que las usa.
 
 ---
 

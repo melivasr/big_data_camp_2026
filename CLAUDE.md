@@ -22,7 +22,7 @@ scripts de Slurm, hay que actualizar este archivo con los comandos reales.
 ## Flujo de Git (detalle en CONTRIBUTING.md)
 
 - Nunca hacer commit directo en `main` ni en `develop`. Las ramas `feature/`, `fix/`, `docs/` y `chore/` salen de `develop`.
-- Los pull requests van a `develop` y se integran con merge commit. `develop` pasa a `main` al cierre de cada día, con la etiqueta `v0.N-diaN`.
+- No se usan pull requests. Cada rama se integra en local a `develop` con `git merge --no-ff` y luego se borra. `develop` pasa a `main` al cierre de cada día, también con `--no-ff` y con la etiqueta `v0.N-diaN`.
 - El viernes a las 12:00 se congela `main` con `v1.0-final`. Después de eso solo entran ramas `fix/` críticas.
 - Commits en inglés con Conventional Commits: `tipo(alcance): descripción` (en imperativo y minúscula, sin punto final, ≤ 72 caracteres). Alcances: `tokenizer`, `embeddings`, `nn`, `attention`, `graph`, `search`, `extraction`, `rag`, `eval`, `app`, `slurm`, `data`.
 - Nunca usar `git push --force` en ramas compartidas. Para deshacer una integración, usar `git revert -m 1`.
@@ -32,4 +32,4 @@ scripts de Slurm, hay que actualizar este archivo con los comandos reales.
 - La lógica reutilizable va en módulos `.py` bajo `src/` y la exploración va en `notebooks/`. Si dos personas necesitan el mismo notebook, la lógica compartida se pasa a `src/`.
 - Los notebooks se suben sin salidas (`nbstripout`).
 - No se versionan datos (salvo muestras < 1 MB en `data/sample/`), pesos (`*.pt`, `*.bin`, `*.safetensors`, `*.ckpt`), embeddings ni índices precalculados, salidas `slurm-*.out` ni `.env`.
-- Python con `ruff check . && ruff format .`. Las semillas se fijan en los experimentos. Las dependencias nuevas se agregan a `requirements.txt` en el mismo PR.
+- Python con `ruff check . && ruff format .`. Las semillas se fijan en los experimentos. Las dependencias nuevas se agregan a `requirements.txt` en la misma rama.
