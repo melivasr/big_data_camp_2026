@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data, weights, indexes and cluster output (see CONTRIBUTING.md)
+data/*
+!data/sample/
+nltk_data/
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+slurm-*.out
+
+# Secrets and local tooling
+.env
+.claude/
