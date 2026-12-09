@@ -465,6 +465,59 @@ $r$ & Parámetros LoRA (7 capas $\times$ 28 bloques) & \% de $0.6 \times 10^9$ \
 Si la memoria no alcanza, QLoRA~\cite{dettmers2023qlora} guarda $W_0$ cuantizada a 4 bits y entrena
 la misma rama $BA$; las dimensiones de las tablas anteriores no cambian.
 
+\subsection*{9.4 Qué capas se adaptan: \texttt{target\_modules}}
+LoRA no fija a qué capas se aplica: se eligen por nombre en el parámetro \texttt{target\_modules}
+de \texttt{LoraConfig}~\cite{peft}. En \texttt{transformers}, cada bloque $l$ de Qwen3 tiene esta
+estructura (los nombres son los que busca \texttt{peft}):
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+Módulo en \texttt{model.model.layers[$l$]} & Tipo & ¿LoRA en el taller? \\
+\midrule
+\texttt{input\_layernorm} & RMSNorm (vector $\vect{g}$) & No \\
+\texttt{self\_attn.q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj} & Lineal ($W_0$) & Sí \\
+\texttt{self\_attn.q\_norm}, \texttt{k\_norm} & RMSNorm (QK-Norm) & No \\
+\texttt{post\_attention\_layernorm} & RMSNorm (vector $\vect{g}$) & No \\
+\texttt{mlp.gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj} & Lineal ($W_0$) & Sí \\
+\bottomrule
+\end{tabular}
+\end{center}
+Fuera de los bloques están \texttt{model.model.embed\_tokens} ($E$), la RMSNorm final y
+\texttt{lm\_head}, que comparte pesos con $E$; ninguno recibe LoRA. Las RMSNorm no la reciben
+porque sus pesos son vectores, no matrices: no hay nada que factorizar en rango bajo.
+
+La guía del taller~\cite{powell2026sprint} adapta los siete tipos de capa lineal. Como
+\texttt{peft} busca cada nombre en los 28 bloques, el modelo queda con
+$7 \times 28 = 196$ matrices $W_0$ congeladas, cada una con su propio par $(B, A)$ que se
+entrena por separado:
+\begin{verbatim}
+from peft import LoraConfig, get_peft_model
+
+config = LoraConfig(
+    r=16, lora_alpha=32, lora_dropout=0.05,
+    target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
+                    "gate_proj", "up_proj", "down_proj"],
+    task_type="CAUSAL_LM",
+)
+model = get_peft_model(model, config)
+model.print_trainable_parameters()   # debe reportar 10 092 544 entrenables
+\end{verbatim}
+
+\medskip
+\noindent\textbf{Verificación.} Si \texttt{print\_trainable\_parameters()} reporta
+$10\,092\,544$ parámetros entrenables (sección~9.2), la configuración quedó bien: cualquier otro
+número indica que falta o sobra un módulo en \texttt{target\_modules}. Con el modelo cargado,
+\texttt{print(model.model.layers[0])} muestra los siete módulos lineales con sus dimensiones.
+
+\medskip
+\noindent\textbf{Alternativa.} Si se adaptan solo las cuatro capas de la atención
+(\texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}), se entrenan $4\,587\,520$ parámetros, unos
+4.6\,M: el entrenamiento es más rápido, pero el MLP queda sin adaptar y el ajuste suele ser
+algo peor. Hu et al.~\cite{hu2022lora} adaptaron solo la atención; las implementaciones
+posteriores, como QLoRA~\cite{dettmers2023qlora}, encontraron que adaptar todas las capas
+lineales funciona mejor.
+
 \begin{thebibliography}{99}
 
 \bibitem{hu2022lora}
