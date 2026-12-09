@@ -1,0 +1,389 @@
+\documentclass[10pt,aspectratio=169]{beamer}
+\usetheme[progressbar=frametitle, numbering=fraction]{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{dirtree}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,shapes.geometric,decorations.pathreplacing}
+
+\definecolor{gris}{HTML}{8C8C8C}
+\definecolor{azul}{HTML}{4C72B0}
+\definecolor{naranja}{HTML}{DD8452}
+\definecolor{verde}{HTML}{55A868}
+\definecolor{rojo}{HTML}{C44E52}
+\definecolor{fondo}{HTML}{F4F4F4}
+\setbeamercolor{frametitle}{bg=black!85}
+\setbeamercolor{progress bar}{fg=naranja}
+\setbeamercolor{alerted text}{fg=naranja!90!black}
+
+\lstset{basicstyle=\ttfamily\scriptsize, backgroundcolor=\color{fondo}, frame=single,
+  rulecolor=\color{black!20}, keywordstyle=\color{azul}\bfseries, stringstyle=\color{verde!70!black},
+  commentstyle=\color{gris}\itshape, showstringspaces=false, columns=fullflexible,
+  breaklines=true, language=Python, aboveskip=2pt, belowskip=2pt}
+
+\newcommand{\simulado}{\par\vspace{1pt}{\tiny\itshape\color{gris} Datos simulados: muestran el formato de la gráfica, no son resultados.}}
+
+\title{Text-to-CadQuery con Qwen3-0.6B}
+\subtitle{Dataset, preprocesamiento, organización del proyecto y auditoría del ajuste fino}
+\date{Costa Rica Big Data School 2026}
+\author{Estudio de viabilidad}
+
+\begin{document}
+\maketitle
+
+% ------------------------------------------------------------------
+\begin{frame}{La idea en una diapositiva}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\textbf{Pregunta:} ¿un 0.6B ajustado con unos miles de ejemplos genera piezas CAD
+\alert{mejores} que el mismo modelo sin ajustar?
+\medskip
+
+\textbf{Diseño pareado:} los mismos prompts de prueba pasan por tres brazos y se
+comparan pieza por pieza.
+\medskip
+
+\textbf{Dónde:} A100 por SSH desde WSL. La laptop (7,35 GB, sin CUDA) solo para
+depurar con 20--50 ejemplos.
+
+\column{0.42\textwidth}
+\begin{tikzpicture}[font=\small, >=Stealth,
+  arm/.style={draw, rounded corners, minimum width=40mm, minimum height=8mm, align=center, text=white}]
+\node[draw, rounded corners, fill=fondo, minimum width=40mm, minimum height=8mm] (p) {mismo prompt + system};
+\node[arm, fill=gris, below=6mm of p] (a) {A: original, 0-shot};
+\node[arm, fill=azul, below=2mm of a] (b) {B: original, 2-shot};
+\node[arm, fill=naranja, below=2mm of b] (c) {C: LoRA, $N = 2000$};
+\node[draw, rounded corners, fill=fondo, below=6mm of c, minimum width=40mm, minimum height=8mm] (e) {ejecutar + comparar con la referencia};
+\draw[->] (p) -- (a); \draw[->] (c) -- (e);
+\end{tikzpicture}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{El dataset}
+
+\begin{frame}{De Text2CAD a Text-to-CadQuery}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Text2CAD} (Khan et al., NeurIPS 2024)
+\begin{itemize}\small
+\item $\sim$170\,000 modelos de DeepCAD (piezas de Onshape)
+\item $\sim$660\,000 descripciones en 4 niveles:\\
+  L0 abstracto · L1 principiante · \alert{L2 intermedio} · L3 experto
+\item Salida original: secuencias de comandos (sketch + extrusión)
+\item Licencia CC BY-NC-SA 4.0, descarga con aceptación
+\end{itemize}
+
+\column{0.5\textwidth}
+\textbf{Text-to-CadQuery} (Xie y Ju, arXiv:2505.06507)
+\begin{itemize}\small
+\item Agrega a cada modelo un \alert{programa CadQuery} equivalente
+\item Traducción determinista y validada: 99,6\,\% ejecuta, 98,7\,\% pasa caja, centro y volumen
+\item Tokens por ejemplo: mediana 331, media 428, 96\,\% $<$ 1024
+\item Qwen2.5-0.5B con todo el dataset: IoU 0,59 en el test sin duplicados
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Un ejemplo: texto L2 $\rightarrow$ programa}
+\begin{columns}[T]
+\column{0.42\textwidth}
+\small\itshape
+``Start by creating a solid cylindrical object with a flat circular top and bottom.
+The cylinder has a length and width of 0.75 and a height of 0.3. Next, construct a
+hollow center within this cylinder. The hollow section has a length and width of 0.42
+and a height of 0.3\dots''
+\normalfont\medskip
+
+\footnotesize Las medidas vienen \alert{en el texto}: el modelo las copia y aprende a
+ubicarlas. La altura 0.2969 (y no 0.3) viene de la cuantización del CAD original.
+
+\column{0.55\textwidth}
+\begin{lstlisting}
+import cadquery as cq
+# Part 1: new
+part_1 = (cq.Workplane("XY")
+    .moveTo(0.3765, 0.3765).circle(0.3735)
+    .extrude(0.2969))
+# Part 2: cut
+part_2 = (cq.Workplane("XY")
+    .moveTo(0.2118, 0.2118).circle(0.2101)
+    .extrude(0.2969))
+part_2 = part_2.translate((0.164062, 0.164062, 0))
+result = part_1.cut(part_2)
+\end{lstlisting}
+{\tiny Fuente: Xie y Ju, apéndice B.}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Preprocesamiento}
+
+\begin{frame}{Pipeline de preprocesamiento}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, node distance=4mm,
+  st/.style={draw, rounded corners, fill=fondo, minimum width=24mm, minimum height=11mm, align=center},
+  flt/.style={st, fill=naranja!18}]
+\node[st] (s1) {\textbf{1. Descargar}\\Text2CAD + CadQuery\\(GitHub del proyecto)};
+\node[flt, right=of s1] (s2) {\textbf{2. Ejecutar}\\cada referencia\\descartar las que fallan};
+\node[flt, right=of s2] (s3) {\textbf{3. Elegir nivel}\\prompts L2\\(como el paper)};
+\node[flt, right=of s3] (s4) {\textbf{4. Filtrar largo}\\tokens $\le$ 1024};
+\node[st, right=of s4] (s5) {\textbf{5. Dividir}\\por modelo CAD\\train / val / test};
+\node[flt, below=9mm of s5] (s6) {\textbf{6. Deduplicar test}\\mismo programa o\\misma caja + volumen};
+\node[st, left=of s6] (s7) {\textbf{7. Muestrear}\\$N$ de train\\estratificado};
+\node[st, left=of s7] (s8) {\textbf{8. Formatear}\\JSONL \texttt{messages}\\system/user/assistant};
+\node[st, fill=azul!18, left=of s8] (s9) {\textbf{9. Plantilla Qwen3}\\\texttt{enable\_thinking=False}\\+ máscara de pérdida};
+\node[st, fill=verde!20, left=of s9] (s10) {\textbf{10. Guardar}\\manifiesto + hashes\\+ semilla};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7,s7/s8,s8/s9,s9/s10} \draw[->] (\a) -- (\b);
+\end{tikzpicture}}
+
+\vspace{4mm}
+\begin{columns}[T]
+\column{0.48\textwidth}\small
+\textbf{En naranja, los filtros}: cada uno registra cuántos ejemplos quita y por qué.
+Así el número final es auditable.
+\column{0.48\textwidth}\small
+\textbf{Dividir por modelo CAD}, no por prompt: un mismo modelo tiene 4 prompts y no puede
+quedar en train y en test a la vez. En el paper, el 43,7\,\% del test tenía gemelo en train.
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Formato final y máscara de pérdida}
+\begin{lstlisting}[language={}]
+{"messages": [
+  {"role": "system",    "content": "Responde solo con codigo CadQuery que define `result`."},
+  {"role": "user",      "content": "Start by creating a solid cylindrical object ... height of 0.3 ..."},
+  {"role": "assistant", "content": "import cadquery as cq\n# Part 1: new\npart_1 = ..."}],
+ "uid": "00099764", "nivel": "L2", "extrusiones": 2, "source": "text2cad-v1.1"}
+\end{lstlisting}
+\vspace{2mm}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize\ttfamily, tok/.style={draw=white, minimum height=7mm, inner sep=3pt}]
+\node[tok, fill=gris!30] (a) {<|im\_start|>system};
+\node[tok, fill=gris!30, right=0pt of a] (b) {Responde solo con...};
+\node[tok, fill=gris!30, right=0pt of b] (c) {<|im\_start|>user};
+\node[tok, fill=gris!30, right=0pt of c] (d) {Start by creating ... 0.3};
+\node[tok, fill=gris!30, right=0pt of d] (e) {<|im\_start|>assistant};
+\node[tok, fill=naranja!60, right=0pt of e] (f) {import cadquery as cq ...};
+\node[tok, fill=naranja!60, right=0pt of f] (g) {<|im\_end|>};
+\draw[decorate, decoration={brace, mirror, amplitude=4pt}] (a.south west) -- (e.south east)
+  node[midway, below=5pt, font=\small\rmfamily] {etiqueta $-100$: no cuenta en la pérdida};
+\draw[decorate, decoration={brace, mirror, amplitude=4pt}] (f.south west) -- (g.south east)
+  node[midway, below=5pt, font=\small\rmfamily] {se aprende};
+\end{tikzpicture}}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Organización del proyecto}
+
+\begin{frame}[fragile]{Patrones de diseño (los justos)}
+\begin{columns}[T]
+\column{0.5\textwidth}\small
+\footnotesize
+\begin{description}[Pipes \& filters]
+\item[Pipes \& filters] el preprocesamiento es una lista de pasos puros; cada uno recibe
+  y devuelve ejemplos y deja un reporte de lo que filtró.
+\item[Strategy] los tres brazos implementan la misma interfaz \texttt{Generador}; el script
+  de evaluación no sabe cuál está usando.
+\item[Registry] las métricas se registran por nombre; agregar una no toca el evaluador.
+\item[Config única] un YAML por experimento (N, r, $\alpha$, semilla, brazos) que se guarda
+  junto a los resultados.
+\end{description}
+\column{0.48\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+class Generador(Protocol):
+    nombre: str
+    def generar(self, prompts: list[str]) -> list[str]: ...
+
+class ConLoRA:
+    nombre = "lora"
+    def __init__(self, modelo, adaptador): ...
+
+METRICAS = {}
+def metrica(fn):
+    METRICAS[fn.__name__] = fn
+    return fn
+
+@metrica
+def ejecuta(pred, ref) -> bool: ...
+\end{lstlisting}
+\end{columns}
+{\scriptsize Sin frameworks propios: funciones y \texttt{dataclasses} alcanzan para cinco días.}
+\end{frame}
+
+\begin{frame}{Árbol de directorios}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\tiny
+\setlength{\DTbaselineskip}{8.4pt}
+\dirtree{%
+.1 big\_data\_camp\_2026/.
+.2 configs/\DTcomment{YAML: lora\_n2000.yaml, brazos.yaml}.
+.2 data/\DTcomment{no se versiona: vive en la A100}.
+.3 raw/\DTcomment{descargas tal cual}.
+.3 interim/\DTcomment{referencias ejecutadas}.
+.3 processed/\DTcomment{train/val/test.jsonl}.
+.2 src/cadft/.
+.3 data/\DTcomment{pasos del pipeline}.
+.3 generation/\DTcomment{Generador: 0-shot, 2-shot, LoRA}.
+.3 execution/\DTcomment{sandbox CadQuery + timeout}.
+.3 metrics/\DTcomment{validez, dims, vol, IoU, pruebas}.
+.3 viz/\DTcomment{hoja pareada y gráficas}.
+.2 scripts/\DTcomment{prepare, train, generate, evaluate}.
+.2 slurm/\DTcomment{.sbatch si se usa Kabré}.
+.2 notebooks/\DTcomment{exploración, sin salidas}.
+.2 results/\DTcomment{CSV y figuras (livianos)}.
+.2 tests/\DTcomment{pruebas del evaluador}.
+.2 requirements.txt.
+}
+\column{0.42\textwidth}\small
+\textbf{Reglas del repo que respeta}
+\begin{itemize}\footnotesize
+\item lógica reutilizable en \texttt{src/}, exploración en \texttt{notebooks/}
+\item no se versionan datos, pesos ni salidas de Slurm
+\item semillas fijas, \texttt{ruff} en todo \texttt{.py}
+\end{itemize}
+\medskip
+\textbf{Flujo}
+\begin{enumerate}\footnotesize
+\item \texttt{prepare.py} $\rightarrow$ \texttt{processed/}
+\item \texttt{train.py --config lora\_n2000.yaml}
+\item \texttt{generate.py --brazos brazos.yaml}
+\item \texttt{evaluate.py} $\rightarrow$ \texttt{results/}
+\end{enumerate}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Comparación pareada}
+
+\begin{frame}{Hoja de comparación pareada}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\centering
+\includegraphics[height=0.86\textheight]{figuras/hoja_pareada.png}
+\column{0.4\textwidth}\small
+\begin{itemize}
+\item \textbf{Filas}: piezas del test, ordenadas de simple a compleja.
+\item \textbf{Columnas}: referencia y los tres brazos, con el \alert{mismo prompt}.
+\item \textbf{Borde}: semáforo por IoU; rojo si no ejecuta, con el error real.
+\item En el informe: 3 filas elegidas (mejor, peor, sorprendente) + una hoja completa de
+  24 ítems al azar en el anexo.
+\end{itemize}
+\vspace{2mm}
+{\scriptsize\itshape\color{gris} Maqueta: piezas en voxeles hechas a mano para mostrar el formato.}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Auditar el ajuste fino}
+
+\begin{frame}{1. Durante el entrenamiento}
+\begin{columns}[c]
+\column{0.64\textwidth}
+\includegraphics[width=0.95\textwidth]{figuras/auditoria_entrenamiento.pdf}
+\column{0.34\textwidth}\footnotesize
+\begin{description}[(d)]
+\item[(a)] la validación deja de bajar o sube $\Rightarrow$ sobreajuste; usar el mejor checkpoint
+\item[(b)] confirma que el plan de lr es el configurado
+\item[(c)] picos sobre el clip $\Rightarrow$ lotes raros o lr alta
+\item[(d)] la pérdida no es la tarea: medir \alert{ejecución e IoU} en 50 ítems de val por checkpoint
+\end{description}
+\end{columns}
+\simulado
+\end{frame}
+
+\begin{frame}{2. Evaluación pareada}
+\centering
+\includegraphics[width=0.8\textwidth]{figuras/auditoria_evaluacion.pdf}
+\simulado
+\end{frame}
+
+\begin{frame}{Cómo leer cada gráfica de evaluación}
+\small
+\begin{tabular}{@{}llp{0.52\textwidth}@{}}
+\toprule
+Panel & Prueba & Qué responde \\
+\midrule
+(a) tasas por brazo & IC 95\,\% bootstrap & ¿cuánto mejora cada brazo en ejecución, dimensiones y volumen? \\
+(b) tabla 2$\times$2 & McNemar & ¿las piezas que arregla el ajuste superan a las que rompe? \\
+(c) IoU pareado & bootstrap / Wilcoxon & ¿la mejora es general o la sostienen pocas piezas? \\
+(d) ECDF del IoU & --- & ¿mueve toda la distribución o solo la cola? \\
+(e) por complejidad & por estrato & ¿dónde se cae el modelo? (3+ extrusiones, arcos) \\
+(f) taxonomía de errores & --- & ¿falla por sintaxis, API inventada, kernel o medidas? \\
+\bottomrule
+\end{tabular}
+\medskip
+
+Los programas inválidos cuentan como 0 y \alert{se quedan en el denominador}.
+Cada programa se ejecuta en un subproceso con límite de tiempo.
+\end{frame}
+
+\begin{frame}{3. Datos y escala}
+\centering
+\includegraphics[width=0.9\textwidth]{figuras/datos_y_escala.pdf}
+\begin{columns}[T]
+\column{0.48\textwidth}\footnotesize
+\textbf{(g)} justifica \texttt{MAX\_LEN}: cuánto se trunca y cuánto cuesta en memoria.
+\column{0.48\textwidth}\footnotesize
+\textbf{(h)} entrenar con $N$ = 500, 2000 y 10\,000 dice si conviene más datos o un modelo
+más grande. La estrella es el dato real del paper (techo esperable).
+\end{columns}
+\simulado
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Qué esperar}
+
+\begin{frame}{Resultado esperado de la comparación}
+\begin{columns}[T]
+\column{0.58\textwidth}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Test sin duplicados & 0-shot & 2-shot & LoRA $N$=2000 \\
+\midrule
+No ejecuta & 40--80\,\% & 20--50\,\% & 10--25\,\% \\
+Dim $\pm$5\,\% & $<$5\,\% & 5--15\,\% & 30--50\,\% \\
+IoU medio & 0,05--0,20 & 0,15--0,35 & 0,40--0,55 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+{\scriptsize Estimación nuestra. Referencia real: Qwen2.5-0.5B con todo el dataset logra
+6,9\,\% inválidos, 60\,\% Dim y IoU 0,59.}
+\column{0.4\textwidth}\small
+\begin{itemize}
+\item El original falla por \alert{convención} (dónde ubicar, \texttt{result}, API inventada), no
+  por geometría.
+\item Con 200--250 ítems, McNemar da $p \ll 0{,}001$.
+\item El riesgo es \alert{inflar} la diferencia: por eso el brazo 2-shot y el filtro de
+  duplicados.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[standout]
+Datos limpios $\rightarrow$ tres brazos con el mismo prompt $\rightarrow$\\
+evaluación ejecutable y pareada
+\end{frame}
+
+\begin{frame}{Referencias}
+\footnotesize
+\begin{itemize}
+\item H. Xie y F. Ju. \emph{Text-to-CadQuery: Automating CAD Model Generation from Text with Scalable
+  Large Language Models}. arXiv:2505.06507v2.\\ \url{https://github.com/Text-to-CadQuery/Text-to-CadQuery}
+\item M. S. Khan et al. \emph{Text2CAD: Generating Sequential CAD Designs from Beginner-to-Expert Level
+  Text Prompts}. NeurIPS 2024, arXiv:2409.17106.\\ \url{https://huggingface.co/datasets/SadilKhan/Text2CAD}
+\item E. J. Hu et al. \emph{LoRA: Low-Rank Adaptation of Large Language Models}. ICLR 2022.
+\item Qwen Team. \emph{Qwen3 Technical Report}. arXiv:2505.09388, 2025.
+\item Q. McNemar. \emph{Note on the sampling error of the difference between correlated proportions or
+  percentages}. Psychometrika 12(2):153--157, 1947.
+\end{itemize}
+\end{frame}
+
+\end{document}
