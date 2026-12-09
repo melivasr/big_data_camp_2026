@@ -1,0 +1,152 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[margin=2.5cm]{geometry}
+
+\newcommand{\vect}[1]{\underline{#1}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{LoRA (Low-Rank Adaptation) en notación de álgebra lineal\\[2pt]
+\large Caso específico: Qwen3-0.6B con $r = 16$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Notación.} Los vectores columna se escriben subrayados ($\vect{x}$) y las matrices en mayúscula ($W$).
+
+\section*{1. Capa lineal original}
+Sea $\vect{x} \in \R^{k}$ la entrada y $\vect{h} \in \R^{d}$ la salida. La capa preentrenada es
+\[
+\vect{h} = W_0 \, \vect{x}, \qquad W_0 \in \R^{d \times k}.
+\]
+En Qwen3-0.6B, cada bloque del transformador tiene siete capas lineales de este tipo, cuatro en la atención y tres en el MLP (sección~8).
+
+\section*{2. Actualización de rango bajo}
+LoRA congela $W_0$ y aprende solo una corrección $\Delta W$ factorizada como
+\[
+\Delta W = B A, \qquad B \in \R^{d \times r}, \quad A \in \R^{r \times k}, \quad r \ll \min(d, k),
+\]
+de modo que $\operatorname{rango}(\Delta W) \le r$. Las dimensiones $d$ y $k$ las fija la
+arquitectura del modelo; el único valor que se elige es $r$.
+
+\section*{3. Paso hacia adelante}
+\[
+\boxed{\;\vect{h} = W_0 \, \vect{x} + \frac{\alpha}{r} \, B A \, \vect{x}\;}
+\]
+donde $\alpha$ es un hiperparámetro de escala. En la práctica se calcula como
+$\vect{z} = A\vect{x} \in \R^{r}$ y luego $B\vect{z} \in \R^{d}$, sin formar nunca la matriz $BA$ de $d \times k$.
+Con los valores del taller, $r = 16$ y $\alpha = 32$, el factor de escala es $\alpha/r = 2$.
+Durante el entrenamiento se aplica además \emph{dropout} ($p = 0.05$) a $\vect{x}$ en la rama $BA$.
+
+\section*{4. Inicialización}
+\[
+A_{ij} \sim \mathcal{N}(0, \sigma^2), \qquad B = 0
+\quad\Longrightarrow\quad BA = 0
+\quad\Longrightarrow\quad \vect{h} = W_0\,\vect{x} \text{ al inicio.}
+\]
+Así el modelo arranca idéntico al original.
+
+\section*{5. Entrenamiento}
+Con una función de pérdida $\mathcal{L}$, solo se actualizan $A$ y $B$:
+\[
+A \leftarrow A - \eta \, \frac{\partial \mathcal{L}}{\partial A}, \qquad
+B \leftarrow B - \eta \, \frac{\partial \mathcal{L}}{\partial B}, \qquad
+\frac{\partial \mathcal{L}}{\partial W_0} \text{ no se usa (}W_0\text{ congelada).}
+\]
+En el ajuste de un modelo de chat, $\mathcal{L}$ es la entropía cruzada calculada solo sobre los
+tokens de la respuesta del asistente (\emph{loss masking}); los tokens del \emph{system} y del
+usuario no aportan al gradiente.
+
+\section*{6. Número de parámetros}
+Por cada capa lineal:
+\[
+\underbrace{d\,k}_{\text{ajuste completo}} \quad \text{vs.} \quad \underbrace{r\,(d + k)}_{\text{LoRA}}
+\]
+La cantidad de LoRA crece de forma \emph{lineal} con $d + k$, no cuadrática. Por eso no equivale
+a una sola matriz cuadrada: el total se reparte en muchos pares $(B, A)$ pequeños, uno por cada
+capa lineal adaptada y por cada bloque.
+
+\section*{7. Fusión para inferencia}
+Al terminar se puede sumar la corrección a los pesos:
+\[
+W = W_0 + \frac{\alpha}{r} \, B A, \qquad \vect{h} = W \vect{x},
+\]
+con lo que no hay costo extra al usar el modelo. Es lo que hace \texttt{merge\_and\_unload()}
+en \texttt{peft} antes de convertir el modelo a GGUF.
+
+\section*{8. Caso Qwen3-0.6B}
+
+\subsection*{8.1 Arquitectura relevante}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Dimensión oculta & $d_{\text{model}} = 1024$ \\
+Bloques (capas) & $L = 28$ \\
+Cabezas de \emph{query} / de \emph{key-value} & $16$ / $8$ (atención agrupada, GQA) \\
+Dimensión por cabeza & $d_h = 128$ \\
+Dimensión intermedia del MLP & $d_{\text{ff}} = 3072$ \\
+Parámetros totales / sin \emph{embeddings} & $\approx 0.6 \times 10^9$ / $\approx 0.44 \times 10^9$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+De ahí salen las salidas de la atención: $16 \cdot 128 = 2048$ para \emph{query} y
+$8 \cdot 128 = 1024$ para \emph{key} y \emph{value}.
+
+\subsection*{8.2 Dimensiones de cada par $(B, A)$ con $r = 16$}
+Con $W_0 \in \R^{d \times k}$ (salida $\times$ entrada), $B \in \R^{d \times 16}$ y $A \in \R^{16 \times k}$:
+\begin{center}
+\begin{tabular}{lcccrr}
+\toprule
+Capa & $W_0$ ($d \times k$) & $B$ & $A$ & LoRA $r(d+k)$ & Completo $dk$ \\
+\midrule
+\texttt{q\_proj}    & $2048 \times 1024$ & $2048 \times 16$ & $16 \times 1024$ & 49\,152 & 2\,097\,152 \\
+\texttt{k\_proj}    & $1024 \times 1024$ & $1024 \times 16$ & $16 \times 1024$ & 32\,768 & 1\,048\,576 \\
+\texttt{v\_proj}    & $1024 \times 1024$ & $1024 \times 16$ & $16 \times 1024$ & 32\,768 & 1\,048\,576 \\
+\texttt{o\_proj}    & $1024 \times 2048$ & $1024 \times 16$ & $16 \times 2048$ & 49\,152 & 2\,097\,152 \\
+\midrule
+\texttt{gate\_proj} & $3072 \times 1024$ & $3072 \times 16$ & $16 \times 1024$ & 65\,536 & 3\,145\,728 \\
+\texttt{up\_proj}   & $3072 \times 1024$ & $3072 \times 16$ & $16 \times 1024$ & 65\,536 & 3\,145\,728 \\
+\texttt{down\_proj} & $1024 \times 3072$ & $1024 \times 16$ & $16 \times 3072$ & 65\,536 & 3\,145\,728 \\
+\midrule
+\textbf{Por bloque} & & & & \textbf{360\,448} & \textbf{15\,728\,640} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{8.3 Totales en los 28 bloques}
+\[
+\begin{aligned}
+\text{Solo atención (q, k, v, o):}\quad & 28 \cdot 163\,840 = 4\,587\,520 \approx 4.6\ \text{M} \\
+\text{Atención + MLP:}\quad & 28 \cdot 360\,448 = 10\,092\,544 \approx 10.1\ \text{M} \\
+\text{Pesos congelados de esas capas:}\quad & 28 \cdot 15\,728\,640 = 440\,401\,920 \approx 0.44 \times 10^9
+\end{aligned}
+\]
+La última cifra coincide con los parámetros sin \emph{embeddings} del modelo: casi todo el
+modelo vive en esas siete matrices por bloque. Adaptando las siete,
+\[
+\frac{10.1\ \text{M}}{0.6 \times 10^9} \approx 1.7\,\%, \qquad
+\frac{10.1\ \text{M}}{0.44 \times 10^9} \approx 2.3\,\%,
+\]
+es decir, el ``$\sim$1\,\%'' que suele citarse es un redondeo. El adaptador ocupa unos
+$10.1\ \text{M} \times 4\ \text{B} \approx 40\ \text{MB}$ en \texttt{float32}.
+
+\subsection*{8.4 Efecto de $r$}
+Las formas de $W_0$ y de $BA$ no cambian; solo cambia qué tan delgadas son $B$ y $A$, y el
+total escala linealmente con $r$:
+\begin{center}
+\begin{tabular}{rrr}
+\toprule
+$r$ & Parámetros LoRA (7 capas $\times$ 28 bloques) & \% de $0.6 \times 10^9$ \\
+\midrule
+8  & 5\,046\,272  & 0.8\,\% \\
+16 & 10\,092\,544 & 1.7\,\% \\
+32 & 20\,185\,088 & 3.4\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}
