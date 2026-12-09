@@ -5,6 +5,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{float}
+\usepackage{array,longtable}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,calc}
 \usepackage[margin=2.5cm]{geometry}
@@ -20,6 +21,87 @@
 \maketitle
 
 \noindent\textbf{Notación.} Los vectores columna se escriben subrayados ($\vect{x}$) y las matrices en mayúscula ($W$).
+
+\section*{Índice de variables}
+La última columna indica la sección donde aparece por primera vez. Los valores numéricos son
+los de Qwen3-0.6B con la configuración del taller.
+
+\begin{longtable}{@{}l >{\raggedright\arraybackslash}p{72mm} >{\raggedright\arraybackslash}p{40mm} c@{}}
+\toprule
+Símbolo & Significado & Dimensión o valor & Sec. \\
+\midrule
+\endfirsthead
+\toprule
+Símbolo & Significado & Dimensión o valor & Sec. \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{4}{@{}l}{\textit{Capa lineal y LoRA}} \\[2pt]
+$\vect{x}$ & Entrada de una capa lineal & $\R^{k}$ & 1 \\
+$\vect{h}$ & Salida de una capa lineal & $\R^{d}$ & 1 \\
+$k$ & Dimensión de entrada de la capa (columnas de $W_0$) & 1024, 2048 o 3072 & 1 \\
+$d$ & Dimensión de salida de la capa (filas de $W_0$) & 1024, 2048 o 3072 & 1 \\
+$W_0$ & Pesos preentrenados de la capa, congelados & $\R^{d \times k}$ & 1 \\
+$\Delta W$ & Corrección de rango bajo que aprende LoRA, $\Delta W = BA$ & $\R^{d \times k}$, rango $\le r$ & 2 \\
+$A$ & Matriz LoRA de bajada (proyecta a $r$ dimensiones) & $\R^{r \times k}$ & 2 \\
+$B$ & Matriz LoRA de subida (vuelve a $d$ dimensiones) & $\R^{d \times r}$ & 2 \\
+$r$ & Rango de LoRA & 16 & 2 \\
+$\alpha$ & Hiperparámetro de escala de LoRA & 32 & 3 \\
+$\alpha/r$ & Factor que multiplica a $BA$ & 2 & 3 \\
+$\vect{z}$ & Vector intermedio $A\vect{x}$ & $\R^{r}$ & 3 \\
+$p$ & Probabilidad de \emph{dropout} en la rama $BA$ & 0.05 & 3 \\
+$\sigma^2$ & Varianza de la inicialización de $A$ & --- & 4 \\
+$\mathcal{N}(0, \sigma^2)$ & Distribución normal usada para inicializar $A$ & --- & 4 \\
+$\mathcal{L}$ & Función de pérdida (entropía cruzada sobre la respuesta) & escalar & 5 \\
+$\eta$ & Tasa de aprendizaje & escalar & 5 \\
+$W$ & Pesos fusionados para inferencia, $W_0 + \tfrac{\alpha}{r} BA$ & $\R^{d \times k}$ & 7 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Arquitectura de Qwen3-0.6B}} \\[2pt]
+$V$ & Tamaño del vocabulario & 151\,936 & 8.1 \\
+$d_{\text{model}}$ & Dimensión oculta (vector de cada token) & 1024 & 8.1 \\
+$L$ & Número de bloques decodificadores (no confundir con $\mathcal{L}$) & 28 & 8.1 \\
+$d_h$ & Dimensión de cada cabeza de atención & 128 & 8.1 \\
+$d_{\text{ff}}$ & Dimensión intermedia del MLP & 3072 & 8.1 \\
+$E$ & Matriz de embedding, compartida con la cabeza de salida & $\R^{V \times 1024}$ & 8.1 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Flujo de inferencia}} \\[2pt]
+$t_s$ & Id del token en la posición $s$ & $\{1, \dots, V\}$ & 8.2 \\
+$n$ & Longitud del prefijo (tokens ya conocidos) & $\le 32\,768$ & 8.2 \\
+$s, t$ & Índices de posición en la secuencia & $1, \dots, n$ & 8.2 \\
+$l$ & Índice de bloque & $1, \dots, 28$ & 8.2 \\
+$j$ & Índice de un token del vocabulario & $1, \dots, V$ & 8.2 \\
+$\vect{e}_t$ & Vector canónico (\emph{one-hot}) del token $t$ & $\R^{V}$ & 8.2 \\
+$\vect{x}^{(l)}_s$ & Vector del token $s$ a la salida del bloque $l$ ($l = 0$: embedding) & $\R^{1024}$ & 8.2 \\
+$\vect{h}_n$ & Último vector ya normalizado, $\operatorname{RMSNorm}(\vect{x}^{(28)}_n)$ & $\R^{1024}$ & 8.2 \\
+$\vect{\ell}$ & Logits: un puntaje por token del vocabulario & $\R^{V}$ & 8.2 \\
+$T$ & Temperatura de muestreo & escalar $> 0$ & 8.2 \\
+$p(t_{n+1} = j \mid t_{1:n})$ & Probabilidad de que el siguiente token sea $j$ & $[0, 1]$ & 8.2 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Bloque decodificador}} \\[2pt]
+$\vect{x}$, $\vect{y}$ & Entrada y salida de un bloque & $\R^{1024}$ & 8.3 \\
+$\vect{u}$ & Vector tras la subcapa de atención y su residual & $\R^{1024}$ & 8.3 \\
+$\tilde{\vect{x}}$ & Entrada normalizada de una subcapa, $\operatorname{RMSNorm}(\vect{x})$ & $\R^{1024}$ & 8.4 \\
+$\vect{g}$ & Ganancia aprendida de una RMSNorm & $\R^{1024}$ & 8.3 \\
+$\varepsilon$ & Constante pequeña que evita dividir entre cero en RMSNorm & escalar & 8.3 \\
+$\odot$ & Producto componente a componente & --- & 8.3 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Atención (GQA)}} \\[2pt]
+$W_Q$ & Pesos de \texttt{q\_proj} & $\R^{2048 \times 1024}$ & 8.4 \\
+$W_K$ & Pesos de \texttt{k\_proj} & $\R^{1024 \times 1024}$ & 8.4 \\
+$W_V$ & Pesos de \texttt{v\_proj} & $\R^{1024 \times 1024}$ & 8.4 \\
+$W_O$ & Pesos de \texttt{o\_proj} & $\R^{1024 \times 2048}$ & 8.4 \\
+$\vect{q}_t$ & \emph{Query} del token $t$ (16 cabezas) & $\R^{2048}$ & 8.4 \\
+$\vect{k}_t$ & \emph{Key} del token $t$ (8 cabezas) & $\R^{1024}$ & 8.4 \\
+$\vect{v}_t$ & \emph{Value} del token $t$ (8 cabezas) & $\R^{1024}$ & 8.4 \\
+$i$ & Índice de cabeza de \emph{query} & $1, \dots, 16$ & 8.4 \\
+$g(i)$ & Cabeza de \emph{key-value} que usa la cabeza $i$, $\lceil i/2 \rceil$ (no confundir con $\vect{g}$) & $1, \dots, 8$ & 8.4 \\
+$\hat{\vect{q}}_{t,i}$, $\hat{\vect{k}}_{s,g}$ & Cabezas de \emph{query} y \emph{key} tras RMSNorm (QK-Norm) & $\R^{128}$ & 8.4 \\
+$R_t$ & Rotación RoPE de la posición $t$ & $\R^{128 \times 128}$, ortogonal & 8.4 \\
+$a^{(i)}_{ts}$ & Peso de atención del token $t$ sobre el token $s$ en la cabeza $i$ & $[0, 1]$, suma 1 en $s$ & 8.4 \\
+$\vect{o}_{t,i}$ & Salida de la cabeza $i$ para el token $t$ & $\R^{128}$ & 8.4 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{MLP (SwiGLU)}} \\[2pt]
+$W_{\text{gate}}$ & Pesos de \texttt{gate\_proj} & $\R^{3072 \times 1024}$ & 8.5 \\
+$W_{\text{up}}$ & Pesos de \texttt{up\_proj} & $\R^{3072 \times 1024}$ & 8.5 \\
+$W_{\text{down}}$ & Pesos de \texttt{down\_proj} & $\R^{1024 \times 3072}$ & 8.5 \\
+$\operatorname{SiLU}(z)$ & Activación $z/(1 + e^{-z})$, componente a componente & --- & 8.5 \\
+\end{longtable}
 
 \section*{1. Capa lineal original}
 Sea $\vect{x} \in \R^{k}$ la entrada y $\vect{h} \in \R^{d}$ la salida. La capa preentrenada es
