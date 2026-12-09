@@ -11,6 +11,7 @@ __pycache__/
 data/*
 !data/sample/
 nltk_data/
+*.edgelist
 *.pt
 *.bin
 *.safetensors
