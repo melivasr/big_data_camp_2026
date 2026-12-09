@@ -4,6 +4,9 @@
 
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
 \usepackage[margin=2.5cm]{geometry}
 
 \newcommand{\vect}[1]{\underline{#1}}
@@ -23,7 +26,7 @@ Sea $\vect{x} \in \R^{k}$ la entrada y $\vect{h} \in \R^{d}$ la salida. La capa 
 \[
 \vect{h} = W_0 \, \vect{x}, \qquad W_0 \in \R^{d \times k}.
 \]
-En Qwen3-0.6B, cada bloque del transformador tiene siete capas lineales de este tipo, cuatro en la atención y tres en el MLP (sección~8).
+En Qwen3-0.6B, cada bloque del transformador tiene siete capas lineales de este tipo, cuatro en la atención y tres en el MLP (secciones~8 y~9).
 
 \section*{2. Actualización de rango bajo}
 LoRA congela $W_0$ y aprende solo una corrección $\Delta W$ factorizada como
@@ -78,25 +81,238 @@ W = W_0 + \frac{\alpha}{r} \, B A, \qquad \vect{h} = W \vect{x},
 con lo que no hay costo extra al usar el modelo. Es lo que hace \texttt{merge\_and\_unload()}
 en \texttt{peft} antes de convertir el modelo a GGUF.
 
-\section*{8. Caso Qwen3-0.6B}
+\section*{8. Cómo opera Qwen3-0.6B (modelo original)}
 
-\subsection*{8.1 Arquitectura relevante}
+\subsection*{8.1 Arquitectura}
 \begin{center}
-\begin{tabular}{ll}
+\begin{tabular}{l p{95mm}}
 \toprule
+Tipo & Transformador solo-decodificador (causal) \\
+Vocabulario & $V = 151\,936$ tokens (BPE) \\
 Dimensión oculta & $d_{\text{model}} = 1024$ \\
 Bloques (capas) & $L = 28$ \\
 Cabezas de \emph{query} / de \emph{key-value} & $16$ / $8$ (atención agrupada, GQA) \\
 Dimensión por cabeza & $d_h = 128$ \\
-Dimensión intermedia del MLP & $d_{\text{ff}} = 3072$ \\
-Parámetros totales / sin \emph{embeddings} & $\approx 0.6 \times 10^9$ / $\approx 0.44 \times 10^9$ \\
+Dimensión intermedia del MLP & $d_{\text{ff}} = 3072$ (SwiGLU) \\
+Normalización & RMSNorm antes de cada subcapa, y sobre $\vect{q}$, $\vect{k}$ (QK-Norm) \\
+Posición & RoPE (rotaciones sobre $\vect{q}$ y $\vect{k}$) \\
+Contexto & $32\,768$ tokens \\
+Embedding & $E \in \R^{V \times 1024}$, compartido con la cabeza de salida \\
+Parámetros & $\approx 0.6 \times 10^9$ en total: $\approx 0.16 \times 10^9$ en $E$ y $\approx 0.44 \times 10^9$ en los bloques \\
 \bottomrule
 \end{tabular}
 \end{center}
-De ahí salen las salidas de la atención: $16 \cdot 128 = 2048$ para \emph{query} y
-$8 \cdot 128 = 1024$ para \emph{key} y \emph{value}.
 
-\subsection*{8.2 Dimensiones de cada par $(B, A)$ con $r = 16$}
+\subsection*{8.2 Del texto al siguiente token}
+El modelo solo sabe hacer una cosa: dado un prefijo de tokens $t_1, \dots, t_n$, dar la
+distribución de probabilidad del token $t_{n+1}$. Cada token entra como la fila
+correspondiente de $E$:
+\[
+\vect{x}^{(0)}_s = E^\top \vect{e}_{t_s} \in \R^{1024}, \qquad
+\vect{x}^{(l)}_s = \operatorname{Bloque}_l\!\big(\vect{x}^{(l-1)}_1, \dots, \vect{x}^{(l-1)}_s\big), \quad l = 1, \dots, 28,
+\]
+donde $\vect{e}_{t}$ es el vector canónico de $\R^V$. Al final solo se usa el último vector:
+\[
+\vect{\ell} = E \, \operatorname{RMSNorm}\!\big(\vect{x}^{(28)}_n\big) \in \R^{V}, \qquad
+p(t_{n+1} = j \mid t_{1:n}) = \operatorname{softmax}(\vect{\ell}/T)_j .
+\]
+La figura~\ref{fig:flujo} resume el recorrido; $T$ es la temperatura de muestreo.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, node distance=5mm,
+  box/.style={draw, rounded corners, minimum width=62mm, minimum height=8mm, align=center, font=\small},
+  dat/.style={font=\small, align=center}]
+\node[dat] (txt) {texto: ``¿Qué es LoRA?''};
+\node[box, below=of txt] (tok) {Tokenizador BPE ($V = 151\,936$)};
+\node[dat, below=of tok] (ids) {ids $t_1, \dots, t_n$};
+\node[box, below=of ids] (emb) {Embedding: $\vect{x}^{(0)}_s$ = fila $t_s$ de $E$ \;($\R^{1024}$)};
+\node[box, below=of emb, fill=gray!12, minimum height=11mm] (blk) {Bloque decodificador $l$ \quad ($l = 1, \dots, 28$)\\ atención causal + MLP (fig.~\ref{fig:bloque})};
+\node[box, below=of blk] (norm) {RMSNorm final (solo $\vect{x}^{(28)}_n$)};
+\node[box, below=of norm] (head) {Cabeza de salida: $\vect{\ell} = E\,\vect{h}_n \in \R^{V}$ \;(pesos atados)};
+\node[box, below=of head] (smp) {$p = \operatorname{softmax}(\vect{\ell}/T)$ \;$\to$\; muestrear $t_{n+1}$};
+\foreach \a/\b in {txt/tok, tok/ids, ids/emb, emb/blk, blk/norm, norm/head, head/smp}
+  \draw[->] (\a) -- (\b);
+\draw[->] ([yshift=-3mm]blk.west) -- ++(-7mm,0) |- node[pos=0.25, left, font=\footnotesize]{$\times 28$} ([yshift=3mm]blk.west);
+\draw[->, dashed] (smp.east) -- ++(10mm,0) |- node[pos=0.25, right, font=\footnotesize, align=left]{se agrega\\ $t_{n+1}$ al\\ prefijo y\\ se repite} (ids.east);
+\end{tikzpicture}
+\caption{Inferencia de Qwen3-0.6B: un paso de generación produce un solo token. La generación es
+autorregresiva: cada token nuevo se agrega al prefijo.}
+\label{fig:flujo}
+\end{figure}
+
+\subsection*{8.3 Un bloque decodificador}
+Cada uno de los 28 bloques tiene la misma forma (pre-norma con conexiones residuales) y pesos
+propios:
+\[
+\vect{u} = \vect{x} + \operatorname{Atn}\!\big(\operatorname{RMSNorm}(\vect{x})\big), \qquad
+\vect{y} = \vect{u} + \operatorname{MLP}\!\big(\operatorname{RMSNorm}(\vect{u})\big),
+\]
+\[
+\operatorname{RMSNorm}(\vect{x}) = \frac{\vect{x}}{\sqrt{\tfrac{1}{1024}\sum_i x_i^2 + \varepsilon}} \odot \vect{g},
+\qquad \vect{g} \in \R^{1024} \text{ aprendido.}
+\]
+Las residuales hacen que cada subcapa solo \emph{sume} una corrección al vector del token; esto
+es lo que LoRA aprovecha más adelante.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, node distance=5mm,
+  box/.style={draw, rounded corners, minimum width=50mm, minimum height=8mm, align=center, font=\small},
+  sum/.style={draw, circle, inner sep=1pt, font=\small}]
+\node (in) {$\vect{x} \in \R^{1024}$};
+\node[box, below=7mm of in] (n1) {RMSNorm};
+\node[box, below=of n1, fill=blue!12, minimum height=12mm] (att) {Atención GQA causal (fig.~\ref{fig:atencion})\\ \texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}};
+\node[sum, below=of att] (s1) {$+$};
+\node[box, below=7mm of s1] (n2) {RMSNorm};
+\node[box, below=of n2, fill=blue!12, minimum height=12mm] (mlp) {MLP SwiGLU (fig.~\ref{fig:mlp})\\ \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj}};
+\node[sum, below=of mlp] (s2) {$+$};
+\node[below=of s2] (out) {$\vect{y} \in \R^{1024}$};
+\draw[->] (in) -- (n1); \draw[->] (n1) -- (att); \draw[->] (att) -- (s1);
+\draw[->] (s1) -- node[right, font=\footnotesize]{$\vect{u}$} (n2);
+\draw[->] (n2) -- (mlp); \draw[->] (mlp) -- (s2); \draw[->] (s2) -- (out);
+\coordinate (r1) at ($(in.south)!0.5!(n1.north)$);
+\coordinate (r2) at ($(s1.south)!0.5!(n2.north)$);
+\draw[->] (r1) -- ++(-34mm,0) |- node[pos=0.25, left, font=\footnotesize]{residual} (s1.west);
+\draw[->] (r2) -- ++(-34mm,0) |- node[pos=0.25, left, font=\footnotesize]{residual} (s2.west);
+\end{tikzpicture}
+\caption{Un bloque decodificador de Qwen3. En azul, las subcapas que contienen las siete capas
+lineales del bloque; son las matrices $W_0$ donde se inserta LoRA.}
+\label{fig:bloque}
+\end{figure}
+
+\subsection*{8.4 Atención agrupada (GQA) con QK-Norm y RoPE}
+Para el token en la posición $t$, con $\tilde{\vect{x}}_t = \operatorname{RMSNorm}(\vect{x}_t)$:
+\[
+\vect{q}_t = W_Q \tilde{\vect{x}}_t \in \R^{2048} = 16 \times 128, \qquad
+\vect{k}_t = W_K \tilde{\vect{x}}_t \in \R^{1024} = 8 \times 128, \qquad
+\vect{v}_t = W_V \tilde{\vect{x}}_t \in \R^{1024} = 8 \times 128.
+\]
+Cada vector se parte en cabezas de 128. A las cabezas de $\vect{q}$ y $\vect{k}$ se les aplica
+RMSNorm y luego la rotación RoPE $R_t$, que depende de la posición. La cabeza $i$ de
+\emph{query} ($i = 1, \dots, 16$) comparte la cabeza $g(i) = \lceil i/2 \rceil$ de
+\emph{key-value} con otra cabeza:
+\[
+\vect{o}_{t,i} = \sum_{s \le t} a_{ts}^{(i)} \, \vect{v}_{s,g(i)}, \qquad
+a_{ts}^{(i)} = \operatorname{softmax}_{s \le t}\!\left(
+\frac{(R_t \hat{\vect{q}}_{t,i})^\top (R_s \hat{\vect{k}}_{s,g(i)})}{\sqrt{128}} \right),
+\]
+y la salida es $W_O \,[\vect{o}_{t,1}; \dots; \vect{o}_{t,16}] \in \R^{1024}$. La restricción
+$s \le t$ es la máscara causal: un token nunca ve los posteriores.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+  lin/.style={draw, rounded corners, fill=blue!12, minimum width=36mm, minimum height=10mm, align=center, font=\small},
+  box/.style={draw, rounded corners, minimum width=36mm, minimum height=8mm, align=center, font=\small},
+  dat/.style={font=\small, align=center}]
+\node[dat] (x) at (0,0) {$\tilde{\vect{x}}_t \in \R^{1024}$};
+\node[lin] (q) at (-45mm,-14mm) {\texttt{q\_proj}\\ $W_Q \in \R^{2048 \times 1024}$};
+\node[lin] (k) at (0,-14mm) {\texttt{k\_proj}\\ $W_K \in \R^{1024 \times 1024}$};
+\node[lin] (v) at (45mm,-14mm) {\texttt{v\_proj}\\ $W_V \in \R^{1024 \times 1024}$};
+\node[dat] (Q) at (-45mm,-28mm) {16 cabezas $\times$ 128};
+\node[dat] (K) at (0,-28mm) {8 cabezas $\times$ 128};
+\node[dat] (V) at (45mm,-28mm) {8 cabezas $\times$ 128};
+\node[box] (nq) at (-45mm,-40mm) {RMSNorm + RoPE};
+\node[box] (nk) at (0,-40mm) {RMSNorm + RoPE};
+\node[box, minimum width=130mm, minimum height=12mm] (att) at (0,-57mm)
+  {Atención causal por cabeza: $\operatorname{softmax}\!\big(\vect{q}\cdot\vect{k}/\sqrt{128}\big)$ sobre $s \le t$, ponderando $\vect{v}$\\
+   las cabezas de \emph{query} $2j-1$ y $2j$ usan la cabeza $j$ de \emph{key-value} \;($16 \to 8$)};
+\node[dat] (cat) at (0,-72mm) {concatenar 16 cabezas $\to \R^{2048}$};
+\node[lin] (o) at (0,-85mm) {\texttt{o\_proj}\\ $W_O \in \R^{1024 \times 2048}$};
+\node[dat] (out) at (0,-98mm) {$\R^{1024}$ \;(a la residual)};
+\draw[->] (x.south) -- (q.north); \draw[->] (x.south) -- (k.north); \draw[->] (x.south) -- (v.north);
+\draw[->] (q) -- (Q); \draw[->] (k) -- (K); \draw[->] (v) -- (V);
+\draw[->] (Q) -- (nq); \draw[->] (K) -- (nk);
+\draw[->] (nq.south) -- (nq.south |- att.north);
+\draw[->] (nk.south) -- (nk.south |- att.north);
+\draw[->] (V.south) -- (V.south |- att.north);
+\draw[->] (att) -- (cat); \draw[->] (cat) -- (o); \draw[->] (o) -- (out);
+\end{tikzpicture}
+\caption{Atención de un bloque de Qwen3-0.6B. Hay 16 cabezas de \emph{query} y solo 8 de
+\emph{key-value}: así la caché de $\vect{k}$ y $\vect{v}$ ocupa la mitad.}
+\label{fig:atencion}
+\end{figure}
+
+\subsection*{8.5 MLP SwiGLU}
+\[
+\operatorname{MLP}(\tilde{\vect{x}}) = W_{\text{down}} \Big( \operatorname{SiLU}(W_{\text{gate}} \tilde{\vect{x}}) \odot W_{\text{up}} \tilde{\vect{x}} \Big),
+\qquad \operatorname{SiLU}(z) = \frac{z}{1 + e^{-z}},
+\]
+con $W_{\text{gate}}, W_{\text{up}} \in \R^{3072 \times 1024}$ y $W_{\text{down}} \in \R^{1024 \times 3072}$.
+La rama \emph{gate} decide, componente a componente, cuánto de la rama \emph{up} pasa. El MLP
+actúa sobre cada token por separado; la atención es la única parte que mezcla tokens.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+  lin/.style={draw, rounded corners, fill=blue!12, minimum width=26mm, minimum height=10mm, align=center, font=\small},
+  box/.style={draw, rounded corners, minimum width=14mm, minimum height=8mm, align=center, font=\small},
+  sum/.style={draw, circle, inner sep=1pt, font=\small}]
+\node (x) at (0,0) {$\tilde{\vect{x}} \in \R^{1024}$};
+\node[lin] (g) at (32mm,9mm) {\texttt{gate\_proj}\\ $3072 \times 1024$};
+\node[lin] (u) at (32mm,-9mm) {\texttt{up\_proj}\\ $3072 \times 1024$};
+\node[box] (s) at (60mm,9mm) {SiLU};
+\node[sum] (m) at (80mm,0) {$\odot$};
+\node[lin] (d) at (110mm,0) {\texttt{down\_proj}\\ $1024 \times 3072$};
+\node (out) at (142mm,0) {$\R^{1024}$};
+\draw[->] (x.east) -- ++(3mm,0) |- (g.west);
+\draw[->] (x.east) -- ++(3mm,0) |- (u.west);
+\draw[->] (g) -- (s);
+\draw[->] (s.east) -| (m.north);
+\draw[->] (u.east) -| (m.south);
+\draw[->] (m) -- node[above, font=\footnotesize]{$\R^{3072}$} (d);
+\draw[->] (d) -- (out);
+\end{tikzpicture}
+\caption{MLP SwiGLU de un bloque: sube de 1024 a 3072 dimensiones y vuelve a 1024.}
+\label{fig:mlp}
+\end{figure}
+
+\subsection*{8.6 Generación: prefill y decodificación}
+\begin{itemize}
+\item \textbf{Prefill.} El prompt completo (system + usuario, con la plantilla de chat de Qwen3)
+  pasa de una vez por los 28 bloques; todos sus tokens se procesan en paralelo.
+\item \textbf{Decodificación.} Luego se genera un token por paso. Para no recalcular el prefijo,
+  cada bloque guarda $\vect{k}$ y $\vect{v}$ de los tokens anteriores (caché KV). Por token se
+  guardan $2 \cdot 8 \cdot 128 \cdot 28 = 57\,344$ valores, unos 112\,KB en \texttt{bfloat16}.
+\item \textbf{Fin.} Se para al muestrear el token de fin de turno o al llegar al límite de tokens.
+  Con \texttt{enable\_thinking=True}, Qwen3 escribe primero un bloque
+  \texttt{<think>\dots</think>}; en el taller se entrena y se sirve con
+  \texttt{enable\_thinking=False}.
+\end{itemize}
+
+\section*{9. LoRA sobre Qwen3-0.6B}
+LoRA no cambia nada de lo anterior: cada una de las siete capas lineales de cada bloque
+(en azul en las figuras~\ref{fig:bloque}--\ref{fig:mlp}) recibe una rama paralela $BA$
+(figura~\ref{fig:lora}). En el taller se usa $r = 16$ y $\alpha = 32$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+  frozen/.style={draw, rounded corners, fill=blue!12, minimum width=44mm, minimum height=10mm, align=center, font=\small},
+  lora/.style={draw, rounded corners, fill=orange!25, minimum width=22mm, minimum height=10mm, align=center, font=\small},
+  sum/.style={draw, circle, inner sep=1pt, font=\small}]
+\node (x) at (0,0) {$\vect{x} \in \R^{k}$};
+\node[frozen] (w) at (52mm,11mm) {$W_0 \in \R^{d \times k}$ (congelada)};
+\node[lora] (a) at (30mm,-11mm) {$A$\\ $16 \times k$};
+\node[lora] (b) at (60mm,-11mm) {$B$\\ $d \times 16$};
+\node[font=\small] (sc) at (85mm,-11mm) {$\times\,\alpha/r = 2$};
+\node[sum] (s) at (102mm,0) {$+$};
+\node (h) at (120mm,0) {$\vect{h} \in \R^{d}$};
+\draw[->] (x.east) -- ++(4mm,0) |- (w.west);
+\draw[->] (x.east) -- ++(4mm,0) |- (a.west);
+\draw[->] (a) -- node[above, font=\footnotesize]{$\R^{16}$} (b);
+\draw[->] (b) -- (sc);
+\draw[->] (sc.east) -| (s.south);
+\draw[->] (w.east) -| (s.north);
+\draw[->] (s) -- (h);
+\end{tikzpicture}
+\caption{Una capa lineal con LoRA. Solo $A$ y $B$ (naranja) se entrenan; $\vect{x}$ pasa por un
+cuello de botella de 16 dimensiones antes de volver a $\R^d$.}
+\label{fig:lora}
+\end{figure}
+
+\subsection*{9.1 Dimensiones de cada par $(B, A)$ con $r = 16$}
 Con $W_0 \in \R^{d \times k}$ (salida $\times$ entrada), $B \in \R^{d \times 16}$ y $A \in \R^{16 \times k}$:
 \begin{center}
 \begin{tabular}{lcccrr}
@@ -117,7 +333,7 @@ Capa & $W_0$ ($d \times k$) & $B$ & $A$ & LoRA $r(d+k)$ & Completo $dk$ \\
 \end{tabular}
 \end{center}
 
-\subsection*{8.3 Totales en los 28 bloques}
+\subsection*{9.2 Totales en los 28 bloques}
 \[
 \begin{aligned}
 \text{Solo atención (q, k, v, o):}\quad & 28 \cdot 163\,840 = 4\,587\,520 \approx 4.6\ \text{M} \\
@@ -125,16 +341,17 @@ Capa & $W_0$ ($d \times k$) & $B$ & $A$ & LoRA $r(d+k)$ & Completo $dk$ \\
 \text{Pesos congelados de esas capas:}\quad & 28 \cdot 15\,728\,640 = 440\,401\,920 \approx 0.44 \times 10^9
 \end{aligned}
 \]
-La última cifra coincide con los parámetros sin \emph{embeddings} del modelo: casi todo el
-modelo vive en esas siete matrices por bloque. Adaptando las siete,
+La última cifra coincide con los parámetros de los bloques (sección~8.1): casi todo el modelo,
+fuera del embedding, vive en esas siete matrices por bloque. Adaptando las siete,
 \[
 \frac{10.1\ \text{M}}{0.6 \times 10^9} \approx 1.7\,\%, \qquad
 \frac{10.1\ \text{M}}{0.44 \times 10^9} \approx 2.3\,\%,
 \]
 es decir, el ``$\sim$1\,\%'' que suele citarse es un redondeo. El adaptador ocupa unos
-$10.1\ \text{M} \times 4\ \text{B} \approx 40\ \text{MB}$ en \texttt{float32}.
+$10.1\ \text{M} \times 4\ \text{B} \approx 40\ \text{MB}$ en \texttt{float32}. El embedding
+$E$, las RMSNorm y la cabeza de salida quedan congelados.
 
-\subsection*{8.4 Efecto de $r$}
+\subsection*{9.3 Efecto de $r$}
 Las formas de $W_0$ y de $BA$ no cambian; solo cambia qué tan delgadas son $B$ y $A$, y el
 total escala linealmente con $r$:
 \begin{center}
