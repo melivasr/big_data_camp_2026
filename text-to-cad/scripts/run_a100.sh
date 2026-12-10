@@ -3,6 +3,7 @@
 #   conda activate t2cq && bash text-to-cad/scripts/run_a100.sh
 # Prueba de humo (minutos): SMOKE=1 bash text-to-cad/scripts/run_a100.sh
 set -euo pipefail
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True  # menos fragmentación
 export USE_HUB_KERNELS=NO  # sin descargas de kernels del Hub (falla con 429 sin token)
 cd "$(dirname "$0")/../src"
 

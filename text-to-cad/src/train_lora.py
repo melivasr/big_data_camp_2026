@@ -75,8 +75,8 @@ def main():
     ap.add_argument("--out", default=str(OUTPUTS / "lora"))
     ap.add_argument("--epochs", type=float, default=3)
     ap.add_argument("--lr", type=float, default=2e-4)
-    ap.add_argument("--batch_size", type=int, default=8)
-    ap.add_argument("--grad_accum", type=int, default=2)
+    ap.add_argument("--batch_size", type=int, default=4)
+    ap.add_argument("--grad_accum", type=int, default=4)
     ap.add_argument("--max_len", type=int, default=2048)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--evals_per_epoch", type=int, default=4)
@@ -90,6 +90,12 @@ def main():
     print(f"train {len(train)}  val {len(val)}")
 
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16)
+    # Los logits de 151 936 tokens dominan la memoria: checkpointing sin reentrada (lo que
+    # recomienda PEFT) y enable_input_require_grads para que el gradiente llegue a LoRA.
+    model.gradient_checkpointing_enable(
+        gradient_checkpointing_kwargs={"use_reentrant": False}
+    )
+    model.enable_input_require_grads()
     model = get_peft_model(
         model,
         LoraConfig(
@@ -110,6 +116,8 @@ def main():
         per_device_train_batch_size=args.batch_size,
         per_device_eval_batch_size=args.batch_size,
         gradient_accumulation_steps=args.grad_accum,
+        gradient_checkpointing=True,
+        gradient_checkpointing_kwargs={"use_reentrant": False},
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
         warmup_steps=0.05,  # en transformers 5 un valor < 1 es la fracción de pasos
