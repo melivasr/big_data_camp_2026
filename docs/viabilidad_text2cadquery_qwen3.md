@@ -2,15 +2,18 @@
 
 **Pregunta.** ¿Se puede ajustar Qwen3-0.6B con una parte del dataset de Text-to-CadQuery (que nace de
 Text2CAD) y mostrar, con una comparación pareada sobre los mismos prompts, que genera piezas CAD mejores
-que el modelo original? ¿Conviene hacerlo en una A100 por SSH desde WSL o en la laptop?
+que el modelo original, con el contenedor CPU que da la escuela para el ajuste fino?
 
-**Respuesta corta.** Sí, es viable y es un buen experimento. En la A100 todo el ciclo (preparar datos,
-entrenar, generar y evaluar) cabe en un día. En la laptop solo cabe un piloto pequeño. La
-diferencia esperada entre el modelo original y el ajustado es grande y fácil de demostrar estadísticamente.
+**Respuesta corta.** Sí, pero en versión chica. La escuela da un contenedor CPU (3 núcleos, 90 GB de
+RAM, 52 GB de disco, menos de 3 h) y el *Fine-Tuning Conversation Estimator* para planificar el
+ajuste. Con ese presupuesto caben **unos 300 ejemplos en 1 época** y **50 ítems de prueba**. La
+diferencia entre el original sin ejemplos y el ajustado debería verse igual; diferencias más finas, no.
+Si aparece una A100, el mismo pipeline escala a miles de ejemplos (sección 3.3).
 
 Fuentes: Xie y Ju, *Text-to-CadQuery* (IEEE T-ASE 2026, arXiv:2505.06507v2), su
-[repositorio oficial](https://github.com/Text-to-CadQuery/Text-to-CadQuery) y Khan et al., *Text2CAD*
-(NeurIPS 2024, arXiv:2409.17106).
+[repositorio oficial](https://github.com/Text-to-CadQuery/Text-to-CadQuery), Khan et al., *Text2CAD*
+(NeurIPS 2024, arXiv:2409.17106) y el
+[Fine-Tuning Conversation Estimator](https://github.com/abundantfrontier/finetuningconversations).
 
 ---
 
@@ -85,22 +88,23 @@ Observaciones que importan para nosotros:
 |---|---|---|
 | A | Qwen3-0.6B original, sin ejemplos | Línea base "tal cual" |
 | B | Qwen3-0.6B original, con 2 ejemplos en el prompt (few-shot) | Línea base justa: separa lo que aporta un buen prompt de lo que aporta el ajuste |
-| C | Qwen3-0.6B + LoRA, entrenado con N ejemplos | El modelo ajustado |
+| C | Qwen3-0.6B + LoRA, entrenado con N ≈ 300 ejemplos en el contenedor CPU | El modelo ajustado |
 | D | `ricemonster/Text-to-CadQuery-Qwen2.5-0.5B`, publicado por los autores | Techo real: todo el dataset y ajuste completo. Usa su propio formato de prompt (`### Instruction / ### Response`) |
 
 A, B y C con `enable_thinking=False`; los cuatro con decodificación greedy y el mismo límite de tokens. Si se deja el modo
 thinking encendido en el original, gasta tokens en `<think>` y la comparación no es justa.
 
 ### Datos
-- **Entrenamiento:** N ejemplos del split de entrenamiento oficial. Valores sugeridos: N = 2000 como experimento principal y, si sobra tiempo,
-  N = 500 y N = 10 000 para dibujar la curva de datos contra calidad.
-- **Prueba:** 200–250 ítems del split de prueba, **sin duplicados**. Se descarta todo ítem cuyo programa,
+- **Entrenamiento:** N ≈ 300 ejemplos del split de entrenamiento oficial, de **512 tokens o menos** y de
+  1–2 extrusiones, en 1 época. Si sobra tiempo, N = 100 y 200 para la curva de datos contra calidad.
+- **Prueba:** 50 ítems del split de prueba, **sin duplicados** (la generación también corre en CPU). Se descarta todo ítem cuyo programa,
   o cuya caja envolvente y volumen, coincida con algún ejemplo de entrenamiento. Se estratifica por
   número de extrusiones (1, 2, 3 o más).
 - **Antes de usarlo:** ejecutar cada programa de referencia y descartar los que fallen.
 - **Quitar la línea de exportación** de cada respuesta. La ruta trae el `uid` (se guarda como metadato),
   que el modelo no puede deducir del texto. El modelo aprende a dejar la pieza en `result` y el
   evaluador la exporta.
+- **Revisar `train.jsonl` en el estimador** antes de entrenar (sección 3.1).
 - **Pérdida solo sobre el código**, con la plantilla de chat de Qwen3. Ojo: el repo oficial
   (`train_qwen25_sft.py`) calcula la pérdida sobre todo el texto (`labels = input_ids`). Es una
   diferencia de método que hay que mencionar al comparar C con D.
@@ -111,6 +115,7 @@ thinking encendido en el original, gasta tokens en `<think>` y la comparación n
 2. **Dimensiones ±5 %** y **volumen ±10 %** en coordenadas originales: binarias, también con McNemar.
 3. **IoU volumétrico** tras normalizar las piezas (voxelización con `trimesh`): continua, con **bootstrap
    pareado** de 10 000 remuestreos, igual que el paper, o con Wilcoxon.
+5. **Durante el entrenamiento:** ejecución e IoU en 20 ítems de validación por checkpoint.
 4. Un programa inválido cuenta como 0 en todo. Se queda en el denominador, como en el paper.
 
 Cada programa generado se ejecuta en un subproceso con límite de tiempo, porque es código generado y
@@ -120,55 +125,79 @@ puede colgarse.
 
 ## 3. Dónde correrlo
 
-### Opción recomendada: A100 por SSH desde WSL
-| Etapa | Estimación | Base |
-|---|---|---|
-| Entrenamiento LoRA, N = 2000, 2 épocas | 2–5 min | El paper procesó unos 26 ejemplos/s en ajuste completo con 0.5B |
-| Entrenamiento LoRA, N = 10 000, 2 épocas | 10–20 min | Ídem |
-| (Opcional) todo el dataset, ajuste completo | ~3,5 h | El paper: 3 h 13 min con 0.5B |
-| Generación, 250 ítems × 4 brazos | 5–20 min con `generate` por lotes | Modelos de 0.5–0.6B en bf16 caben de sobra en la A100 |
-| Ejecución y evaluación CadQuery | 20–40 min en CPU del servidor | ~1000 programas con límite de tiempo |
+### 3.1 La herramienta de la escuela: Fine-Tuning Conversation Estimator
+Es una página que lee el dataset en el navegador (no lo sube) y responde tres preguntas:
 
-**Memoria:** el ajuste completo de 0.6B con AdamW en bf16 ocupa unos 10–15 GB, y LoRA bastante menos.
-Cabe incluso en una A100 de 40 GB.
+1. **Cuántas conversaciones sirven.** Acepta JSONL con `messages`, ShareGPT, instruction/output o CSV.
+   Cuenta las que tienen un `user` seguido de un `assistant`, filtra por largo mínimo y máximo y quita
+   duplicados exactos. Nuestro `train.jsonl` ya está en ese formato.
+2. **Si son suficientes.** Para LoRA en un modelo de menos de 3B y una tarea de dominio, los umbrales son
+   menos de 500 = pocos, 500–1999 = trabajable, 2000 o más = suficiente (`thresholds.json`). Si se marca
+   como "habilidad nueva", se duplican.
+3. **Si caben en el hardware y el tiempo.** Con la fórmula de `hardware.json`,
+   *t = épocas × tokens × P × 4 FLOP / (núcleos × 10¹⁰ FLOP/s)*, calibrada con el sprint de la escuela:
+   8 núcleos, 8 conversaciones (~2000 tokens) por paso, ~60 s por paso. Avisa que puede fallar por un
+   factor de 2–3.
 
-**Logística:**
-1. Desde WSL: `ssh` con clave y trabajo dentro de `tmux`, para que el entrenamiento sobreviva si se cae
-   la conexión.
-2. En el servidor: venv con `torch`, `transformers`, `peft`, `datasets`, `cadquery` y `trimesh`.
-   CadQuery se instala con pip en Python 3.10–3.12.
-3. Descargar Qwen3-0.6B, el modelo publicado y el dataset en el servidor, no en la laptop.
-4. Traer a la laptop solo los resultados (CSV y figuras) y, si se quiere demo, el adaptador LoRA (~40 MB).
+Cuenta los tokens con el tokenizador `o200k`. El de Qwen da un 10–20 % distinto, así que las medianas del
+estimador no coinciden exactamente con las del paper.
 
-**Viabilidad: alta.** El cuello de botella no es el cómputo, sino preparar los datos y escribir el
-evaluador.
+### 3.2 Opción principal: el contenedor CPU de la escuela
+Hardware del sprint: **3 núcleos, 90 GB de RAM, 52 GB de disco, menos de 3 h**, LoRA sobre Qwen3-0.6B.
 
-### Opción local (laptop)
-Hardware medido: 12 hilos, **7,35 GB de RAM** y gráfica AMD integrada, **sin CUDA**.
+| Escenario (3 núcleos, 3 h) | Conversaciones que caben |
+|---|---|
+| 250 tokens por conversación (supuesto del estimador), 1 época | ≈ 540 |
+| Piezas simples, ≤ 512 tokens (~300 de media), 1 época | **≈ 450** |
+| Dataset completo (428 de media), 2 épocas | ≈ 160 |
+
+Plan: **N ≈ 300 piezas simples en 1 época, unas 2 h**, para dejar 1 h de margen. Esto queda por debajo
+del umbral "pocos" del estimador (500) y hay que decirlo en la presentación.
 
 | Etapa | Estimación |
 |---|---|
-| Entrenamiento LoRA en CPU, N = 500, 2 épocas | 3–6 h, con riesgo de quedarse sin memoria |
-| Generación, 50 ítems × 3 brazos | 1–2 h |
+| Prueba corta (5 pasos) para medir s/paso | 5–10 min |
+| Entrenamiento LoRA, N ≈ 300, 1 época, lote de 8 | ≈ 2 h (≈ 38 pasos) |
+| Generación, 50 ítems × 4 brazos | 1–2 h; puede ir en otra sesión o con menos tokens máximos |
+| Ejecución y evaluación CadQuery | 10–20 min |
 
-- En fp32 los pesos ocupan ~2,4 GB. Con activaciones de secuencias de 400–1000 tokens y Windows
-  abierto, 7,35 GB queda muy justo: haría falta batch 1, *gradient checkpointing* y MAX_LEN ≤ 1024.
-- La GPU AMD no sirve para PyTorch en Windows.
+- **Memoria y disco sobran:** LoRA en CPU necesita unos 4,8 bytes por parámetro (~3 GB) y el disco unos
+  5 GB con el modelo, la copia fusionada y la exportación.
+- **El flujo:** preparar el JSONL en la laptop → revisarlo en el estimador → prueba corta en el
+  contenedor → fijar N para que quepa en 2 h → entrenar con checkpoint cada 10 pasos → generar y evaluar.
+  Si la prueba corta sale más lenta de lo estimado, se baja N o `MAX_LEN`.
 
-**Viabilidad: baja.** Sirve solo como piloto para depurar los scripts con 20–50 ejemplos antes de usar la
-A100.
+**Viabilidad: media.** Alcanza para mostrar el efecto grande (original sin ejemplos contra ajustado), no
+para separar bien el 2-shot del ajustado ni para la curva de datos.
+
+### 3.3 Para escalar: A100 por SSH desde WSL
+Con la misma fórmula, una A100 (90 TFLOPS sostenidos) entrena ~0,5 M conversaciones en 3 h: cabe todo el
+dataset. Si el equipo consigue acceso:
+
+| Etapa | Estimación |
+|---|---|
+| LoRA, N = 2000 y N = 10 000, 2 épocas | 2–20 min |
+| (Opcional) todo el dataset, ajuste completo | ~3,5 h (el paper: 3 h 13 min con 0.5B) |
+| Generación, 250 ítems × 4 brazos | 5–20 min |
+
+Logística: `ssh` con clave y `tmux`; venv con `torch`, `transformers`, `peft`, `datasets`, `cadquery` y
+`trimesh`; descargar modelos y datos en el servidor; traer solo resultados y el adaptador (~40 MB).
+
+### La laptop
+12 hilos, 7,35 GB de RAM y gráfica AMD sin CUDA: solo para depurar los scripts con 20 ejemplos antes de
+usar el contenedor.
 
 ---
 
 ## 4. Qué resultado esperar de la comparación pareada
 
-Las columnas A, B y C son estimaciones razonadas, no mediciones. La columna D trae las cifras reales del paper; en nuestro subconjunto se vuelven a medir.
+Las columnas A, B y C son estimaciones razonadas, no mediciones; C supone el plan de la sección 3.2. La columna D trae las cifras reales del paper; en nuestro subconjunto se vuelven a medir.
 
-| Métrica (test sin duplicados) | A: original sin ejemplos | B: original few-shot | C: LoRA, N = 2000 | D: publicado (paper, 0.5B, todo el dataset) |
+| Métrica (test sin duplicados) | A: original sin ejemplos | B: original few-shot | C: LoRA, N ≈ 300, CPU | D: publicado (paper, 0.5B, todo el dataset) |
 |---|---|---|---|---|
-| Programas inválidos | 40–80 % | 20–50 % | 10–25 % | 6,9 % |
-| Dimensiones ±5 % | < 5 % | 5–15 % | 30–50 % | 60,0 % |
-| IoU medio | 0,05–0,20 | 0,15–0,35 | 0,40–0,55 | 0,59 |
+| Programas inválidos | 40–80 % | 20–50 % | 15–35 % | 6,9 % |
+| Dimensiones ±5 % | < 5 % | 5–15 % | 15–35 % | 60,0 % |
+| IoU medio | 0,05–0,20 | 0,15–0,35 | 0,30–0,45 | 0,59 |
 
 Por qué espero eso:
 - **El modelo original falla sobre todo por convención, no por geometría.** No sabe que el dataset ubica
@@ -179,19 +208,20 @@ Por qué espero eso:
   están en el enunciado, así que el modelo solo tiene que copiarlos al lugar correcto. Coincide con lo
   que dice la guía del taller sobre modelos chicos.
 - **La distancia entre C y D** dice cuánto aportarían más datos y el ajuste completo. Si C queda cerca
-  de D con solo 2000 ejemplos, el resultado ya es interesante por sí mismo.
+  de D con solo 300 ejemplos, el resultado ya es interesante por sí mismo. Con N ≈ 300 lo esperable es
+  que quede lejos, sobre todo en piezas de 3 o más extrusiones, que ni siquiera entran al entrenamiento.
 - **Ubicación sin información en el texto:** como muchos prompts no dan la rotación ni la traslación,
   hay que esperar fallas en la métrica de centro incluso en C y D, con dimensiones y forma correctas.
 - **Dónde va a seguir fallando el ajustado:** piezas de 3 o más extrusiones, perfiles con arcos
   (`threePointArc`) y rotaciones del plano de trabajo. Hay que estratificar por complejidad para
   mostrarlo, porque es el "dónde se equivoca" que pide la rúbrica.
-- **Significancia:** con 200–250 ítems y una diferencia de validez de este tamaño, habrá decenas de pares
-  discordantes a favor de C. McNemar dará p muy por debajo de 0,001, y los intervalos del bootstrap del
-  IoU no van a tocar el cero. **El riesgo no es "no ver diferencia", sino inflarla** con duplicados o con
+- **Significancia:** con 50 ítems, la diferencia entre A y C (30–40 puntos de validez) deja unos 15–20
+  pares discordantes a favor de C, y McNemar debería dar p < 0,01. La diferencia entre B y C es más chica
+  y probablemente **no** sea significativa con 50 ítems: se reporta con su intervalo, sin forzar la
+  conclusión. **El riesgo no es "no ver diferencia", sino inflarla** con duplicados o con
   una línea base débil: por eso existen el brazo B y el filtro de duplicados.
 - **LoRA frente a ajuste completo:** con r = 16 en las siete capas lineales debería quedar cerca del
-  ajuste completo con los mismos datos. Si sobra tiempo en la A100, una corrida de ajuste completo con el
-  mismo N sirve como control.
+  ajuste completo con los mismos datos. Comprobarlo requiere la A100.
 
 ---
 
@@ -204,20 +234,23 @@ Por qué espero eso:
 | 3 | **Duplicados entre entrenamiento y prueba** (43,7 % en el paper) | Filtro propio de duplicados en los ítems de prueba |
 | 4 | **Modo thinking de Qwen3** | `enable_thinking=False` en el entrenamiento y en los brazos A, B y C |
 | 5 | **Código generado que se cuelga o hace algo raro** | Ejecutar en un subproceso con límite de tiempo, sin red, en una carpeta temporal |
-| 6 | **Acceso a la A100** (cola, cuota, versión de CUDA) | Pilotear en la laptop con 20 ejemplos y llegar a la A100 con todo probado |
+| 6 | **El entrenamiento no cabe en 3 h** (la estimación puede fallar ×2–3) | Prueba corta de 5 pasos antes de fijar N; checkpoint cada 10 pasos para presentar el último si se corta |
+| 7 | **Pocos datos** (N ≈ 300, debajo del umbral del estimador) | Piezas simples para que la tarea sea más estrecha; decirlo en la presentación; escalar en la A100 si hay acceso |
+| 8 | **Generación lenta en CPU** | 50 ítems, límite de tokens de salida, brazos en sesiones separadas si hace falta |
 
 ---
 
-## 6. Plan de trabajo (1 día en la A100)
+## 6. Plan de trabajo (contenedor de la escuela)
 
-1. **Datos (2–3 h):** descargar, verificar la ejecución de las referencias, armar `train.jsonl` con N
-   ejemplos en formato `messages` y `test.jsonl` sin duplicados.
-2. **Piloto local (1 h):** correr entrenamiento, generación y evaluación con 20 ejemplos en la laptop.
-3. **A100 (1–2 h):** entrenar con N = 2000 (y la curva con 500 y 10 000 si se puede) y generar los
-   cuatro brazos.
-4. **Evaluación (2 h):** ejecutar los programas, calcular las métricas y las pruebas pareadas, armar las
-   figuras (barras por brazo, curva N contra calidad, desglose por número de extrusiones) y elegir 3
-   ejemplos renderizados: el mejor, el peor y el más sorprendente.
+1. **Datos (2–3 h, laptop):** descargar, verificar la ejecución de las referencias, quitar la exportación,
+   filtrar a ≤ 512 tokens, armar `train.jsonl` (N ≈ 300, formato `messages`) y `test.jsonl` (50 ítems sin
+   duplicados).
+2. **Estimador (15 min):** cargar `train.jsonl` con la configuración de la escuela (0.6B, LoRA, 3 núcleos,
+   3 h, 1 época) y anotar el conteo útil y el tiempo estimado.
+3. **Piloto local (1 h):** entrenamiento, generación y evaluación con 20 ejemplos en la laptop.
+4. **Contenedor (≈ 3 h):** prueba corta de 5 pasos, fijar N, entrenar ~2 h con checkpoints.
+5. **Generación y evaluación (2–3 h):** los cuatro brazos sobre los 50 ítems, métricas y pruebas
+   pareadas, figuras y 3 ejemplos renderizados: el mejor, el peor y el más sorprendente.
 
 ---
 
@@ -229,3 +262,4 @@ Por qué espero eso:
 - M. S. Khan et al., "Text2CAD: Generating Sequential CAD Designs from Beginner-to-Expert Level Text
   Prompts", NeurIPS 2024, arXiv:2409.17106. Datos: https://huggingface.co/datasets/SadilKhan/Text2CAD
 - Versión vieja, generada con Gemini (no usar): https://huggingface.co/ricemonster/IEEE-T-ASE
+- Abundant Frontier Institute, *Fine-Tuning Conversation Estimator*: https://github.com/abundantfrontier/finetuningconversations

@@ -39,7 +39,7 @@
 \begin{frame}{La idea en una diapositiva}
 \begin{columns}[T]
 \column{0.55\textwidth}
-\textbf{Pregunta:} ¿un 0.6B ajustado con unos miles de ejemplos genera piezas CAD
+\textbf{Pregunta:} ¿un 0.6B ajustado con unos cientos de ejemplos genera piezas CAD
 \alert{mejores} que el mismo modelo sin ajustar?
 \medskip
 
@@ -47,8 +47,9 @@
 modelo que publicaron los autores, y se comparan pieza por pieza.
 \medskip
 
-\textbf{Dónde:} A100 por SSH desde WSL. La laptop (7,35 GB, sin CUDA) solo para
-depurar con 20--50 ejemplos.
+\textbf{Dónde:} el \alert{contenedor CPU de la escuela} (3 núcleos, 90 GB de RAM, 52 GB de
+disco, menos de 3 h). El presupuesto de datos sale del \emph{Fine-Tuning Conversation Estimator}.
+La A100, si aparece, queda para escalar.
 
 \column{0.42\textwidth}
 \begin{tikzpicture}[font=\small, >=Stealth,
@@ -56,7 +57,7 @@ depurar con 20--50 ejemplos.
 \node[draw, rounded corners, fill=fondo, minimum width=40mm, minimum height=8mm] (p) {mismo prompt + system};
 \node[arm, fill=gris, below=6mm of p] (a) {A: original, 0-shot};
 \node[arm, fill=azul, below=2mm of a] (b) {B: original, 2-shot};
-\node[arm, fill=naranja, below=2mm of b] (c) {C: LoRA, $N = 2000$};
+\node[arm, fill=naranja, below=2mm of b] (c) {C: LoRA, $N \approx 300$};
 \node[arm, fill=morado, below=2mm of c] (d) {D: publicado (techo)};
 \node[draw, rounded corners, fill=fondo, below=6mm of d, minimum width=40mm, minimum height=8mm] (e) {ejecutar + comparar con la referencia};
 \draw[->] (p) -- (a); \draw[->] (d) -- (e);
@@ -150,6 +151,70 @@ result = part_1
 \end{frame}
 
 % ------------------------------------------------------------------
+\section{El flujo con la herramienta de la escuela}
+
+\begin{frame}{Qué cambia el \emph{Conversation Estimator}}
+\begin{columns}[T]
+\column{0.38\textwidth}\scriptsize
+\textbf{Antes:} A100, $N = 2000$, 2 épocas, 250 ítems de test.\\
+\textbf{Ahora:} contenedor CPU de 3 núcleos, LoRA sobre Qwen3-0.6B, \alert{menos de 3 h}. RAM y disco sobran.
+\smallskip
+
+\textbf{Fórmula del estimador}\\
+$t = \dfrac{\text{épocas} \times \text{tokens} \times P \times 4}{\text{núcleos} \times 10^{10}\ \text{FLOP/s}}$\\
+{\tiny calibrada con el sprint: 8 núcleos, 8 conversaciones por paso, $\approx$60 s/paso.}
+\smallskip
+
+\textbf{Consecuencias}
+\begin{itemize}\scriptsize
+\item caben \alert{$\approx$450} conversaciones de $\le$512 tokens en 1 época, o $\approx$160 del dataset completo en 2
+\item $N \approx 300$ piezas simples (1--2 extrusiones), 1 época: $\approx$2 h, con margen
+\item el estimador pide $\ge$500 para un modelo $<$3B: \alert{quedamos en ``pocos''}, y hay que decirlo
+\end{itemize}
+\column{0.6\textwidth}
+\includegraphics[width=\linewidth]{figuras/presupuesto_cpu.pdf}
+{\tiny Curvas calculadas con las constantes de \texttt{hardware.json} y \texttt{thresholds.json} del estimador.
+Son estimaciones del orden de magnitud (pueden fallar $\times$2--3): una corrida de 5 pasos da la velocidad real.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{El flujo nuevo, paso a paso}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, node distance=4mm,
+  st/.style={draw, rounded corners, fill=fondo, minimum width=25mm, minimum height=12mm, align=center},
+  hw/.style={st, fill=naranja!18}]
+\node[st] (a) {\textbf{1. Preparar}\\JSONL \texttt{messages}\\(laptop)};
+\node[hw, right=of a] (b) {\textbf{2. Estimador}\\cuenta, filtra largo,\\quita duplicados};
+\node[st, right=of b] (c) {\textbf{3. Prueba corta}\\5 pasos en el\\contenedor: s/paso};
+\node[st, right=of c] (d) {\textbf{4. Fijar $N$}\\que quepa en\\2 h (margen 1 h)};
+\node[hw, right=of d] (e) {\textbf{5. Entrenar}\\LoRA en CPU\\checkpoint c/ 10 pasos};
+\node[st, right=of e] (f) {\textbf{6. Generar y evaluar}\\50 ítems $\times$ 4 brazos};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[->] (\x) -- (\y);
+\draw[->, dashed] (c.south) to[bend left=25] node[below, font=\tiny] {si no cabe, bajar $N$ o \texttt{MAX\_LEN}} (b.south);
+\end{tikzpicture}}
+\vspace{5mm}
+
+\begin{columns}[T]
+\column{0.48\textwidth}\footnotesize
+\textbf{Lo que el estimador valida}
+\begin{itemize}
+\item que cada línea tenga \texttt{user} seguido de \texttt{assistant}
+\item largo mínimo y máximo (poner \texttt{MAX\_LEN} = 512)
+\item duplicados exactos (DeepCAD repite piezas)
+\item si cabe en RAM, disco y tiempo
+\end{itemize}
+\column{0.48\textwidth}\footnotesize
+\textbf{Ojo}
+\begin{itemize}
+\item cuenta con el tokenizador \texttt{o200k}: el de Qwen da 10--20\,\% distinto
+\item el lote de generación también corre en CPU: \alert{50 ítems de test}, no 250
+\item el archivo se lee en el navegador; no se sube a ningún lado
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
 \section{Preprocesamiento}
 
 \begin{frame}{Pipeline de preprocesamiento}
@@ -161,11 +226,11 @@ result = part_1
 \node[st] (s1) {\textbf{1. Descargar}\\\texttt{ricemonster/}\\\texttt{Text-to-CadQuery}};
 \node[flt, right=of s1] (s2) {\textbf{2. Ejecutar}\\cada referencia\\descartar las que fallan};
 \node[flt, right=of s2] (s3) {\textbf{3. Quitar export}\\sacar el \texttt{uid} de la ruta\\y borrar la línea};
-\node[flt, right=of s3] (s4) {\textbf{4. Filtrar largo}\\tokens $\le$ 1024};
+\node[flt, right=of s3] (s4) {\textbf{4. Filtrar largo}\\tokens $\le$ 512};
 \node[st, right=of s4] (s5) {\textbf{5. Splits oficiales}\\por modelo CAD\\158k / 8,7k / 8,7k};
 \node[flt, below=9mm of s5] (s6) {\textbf{6. Deduplicar test}\\mismo programa o\\misma caja + volumen};
-\node[st, left=of s6] (s7) {\textbf{7. Muestrear}\\$N$ de train\\estratificado};
-\node[st, left=of s7] (s8) {\textbf{8. Formatear}\\JSONL \texttt{messages}\\system/user/assistant};
+\node[st, left=of s6] (s7) {\textbf{7. Muestrear}\\$N \approx 300$ de train\\1--2 extrusiones};
+\node[st, left=of s7] (s8) {\textbf{8. Formatear}\\JSONL \texttt{messages}\\$\rightarrow$ estimador};
 \node[st, fill=azul!18, left=of s8] (s9) {\textbf{9. Plantilla Qwen3}\\\texttt{enable\_thinking=False}\\+ máscara de pérdida};
 \node[st, fill=verde!20, left=of s9] (s10) {\textbf{10. Guardar}\\manifiesto + hashes\\+ semilla};
 \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7,s7/s8,s8/s9,s9/s10} \draw[->] (\a) -- (\b);
@@ -179,6 +244,7 @@ Así el número final es auditable.
 \column{0.48\textwidth}\small
 \textbf{Los splits oficiales ya separan por modelo CAD}, pero DeepCAD repite piezas simples:
 en el paper, el 43,7\,\% del test tenía un gemelo geométrico en train. Por eso el paso 6.
+El test se reduce a 50 ítems estratificados.
 \end{columns}
 \end{frame}
 
@@ -212,7 +278,8 @@ en el paper, el 43,7\,\% del test tenía un gemelo geométrico en train. Por eso
 \textbf{Diferencia con el repo oficial:} \texttt{train\_qwen25\_sft.py} usa el formato
 \texttt{\#\#\# Instruction / \#\#\# Response} y calcula la pérdida \alert{sobre todo el texto}
 (\texttt{labels = input\_ids}). Aquí usamos la plantilla de chat de Qwen3 y la pérdida solo sobre
-el código. Hay que decirlo al comparar con el modelo publicado.
+el código. Hay que decirlo al comparar con el modelo publicado. Este mismo archivo es el que
+se carga en el estimador.
 \end{frame}
 
 % ------------------------------------------------------------------
@@ -260,8 +327,8 @@ def ejecuta(pred, ref) -> bool: ...
 \setlength{\DTbaselineskip}{8.4pt}
 \dirtree{%
 .1 big\_data\_camp\_2026/.
-.2 configs/\DTcomment{YAML: lora\_n2000.yaml, brazos.yaml}.
-.2 data/\DTcomment{no se versiona: vive en la A100}.
+.2 configs/\DTcomment{YAML: lora\_n300\_cpu.yaml, brazos.yaml}.
+.2 data/\DTcomment{no se versiona: vive en el contenedor}.
 .3 raw/\DTcomment{descargas tal cual}.
 .3 interim/\DTcomment{referencias ejecutadas}.
 .3 processed/\DTcomment{train/val/test.jsonl}.
@@ -272,7 +339,7 @@ def ejecuta(pred, ref) -> bool: ...
 .3 metrics/\DTcomment{validez, dims, vol, IoU, pruebas}.
 .3 viz/\DTcomment{hoja pareada y gráficas}.
 .2 scripts/\DTcomment{prepare, train, generate, evaluate}.
-.2 slurm/\DTcomment{.sbatch si se usa Kabré}.
+.2 slurm/\DTcomment{.sbatch si se escala a Kabré o A100}.
 .2 notebooks/\DTcomment{exploración, sin salidas}.
 .2 results/\DTcomment{CSV y figuras (livianos)}.
 .2 tests/\DTcomment{pruebas del evaluador}.
@@ -289,7 +356,7 @@ def ejecuta(pred, ref) -> bool: ...
 \textbf{Flujo}
 \begin{enumerate}\footnotesize
 \item \texttt{prepare.py} $\rightarrow$ \texttt{processed/}
-\item \texttt{train.py --config lora\_n2000.yaml}
+\item revisar \texttt{train.jsonl} en el estimador\item \texttt{train.py --config lora\_n300\_cpu.yaml}
 \item \texttt{generate.py --brazos brazos.yaml}
 \item \texttt{evaluate.py} $\rightarrow$ \texttt{results/}
 \end{enumerate}
@@ -329,7 +396,7 @@ def ejecuta(pred, ref) -> bool: ...
 \item[(a)] la validación deja de bajar o sube $\Rightarrow$ sobreajuste; usar el mejor checkpoint
 \item[(b)] confirma que el plan de lr es el configurado
 \item[(c)] picos sobre el clip $\Rightarrow$ lotes raros o lr alta
-\item[(d)] la pérdida no es la tarea: medir \alert{ejecución e IoU} en 50 ítems de val por checkpoint
+\item[(d)] la pérdida no es la tarea: medir \alert{ejecución e IoU} en 20 ítems de val por checkpoint (en CPU, más cuesta)
 \end{description}
 \end{columns}
 \simulado
@@ -366,10 +433,10 @@ Cada programa se ejecuta en un subproceso con límite de tiempo.
 \includegraphics[width=0.9\textwidth]{figuras/datos_y_escala.pdf}
 \begin{columns}[T]
 \column{0.48\textwidth}\footnotesize
-\textbf{(g)} justifica \texttt{MAX\_LEN}: cuánto se trunca y cuánto cuesta en memoria.
+\textbf{(g)} justifica \texttt{MAX\_LEN} = 512: lo que se descarta a cambio de que quepa en 3 h de CPU.
 \column{0.48\textwidth}\footnotesize
-\textbf{(h)} entrenar con $N$ = 500, 2000 y 10\,000 dice si conviene más datos o un modelo
-más grande. La estrella es el dato real del paper (techo esperable).
+\textbf{(h)} en CPU solo cabe la zona sombreada ($N$ = 100, 200, 300). Más a la derecha hace falta
+la A100. La estrella es el dato real del paper (techo esperable).
 \end{columns}
 \simulado
 \end{frame}
@@ -385,20 +452,20 @@ más grande. La estrella es el dato real del paper (techo esperable).
 \toprule
 Test sin dupl. & 0-shot & 2-shot & LoRA & \color{morado}Publicado \\
 \midrule
-No ejecuta & 40--80\,\% & 20--50\,\% & 10--25\,\% & \color{morado}6,9\,\% \\
-Dim $\pm$5\,\% & $<$5\,\% & 5--15\,\% & 30--50\,\% & \color{morado}60,0\,\% \\
-IoU medio & 0,05--0,20 & 0,15--0,35 & 0,40--0,55 & \color{morado}0,59 \\
+No ejecuta & 40--80\,\% & 20--50\,\% & 15--35\,\% & \color{morado}6,9\,\% \\
+Dim $\pm$5\,\% & $<$5\,\% & 5--15\,\% & 15--35\,\% & \color{morado}60,0\,\% \\
+IoU medio & 0,05--0,20 & 0,15--0,35 & 0,30--0,45 & \color{morado}0,59 \\
 \bottomrule
 \end{tabular}
 
 \vspace{1mm}
-{\scriptsize LoRA con $N = 2000$. Tres primeras columnas: estimación nuestra. Publicado: cifras reales del paper
+{\scriptsize LoRA con $N \approx 300$, 1 época en CPU. Tres primeras columnas: estimación nuestra. Publicado: cifras reales del paper
 (Qwen2.5-0.5B, todo el dataset, ajuste completo); en nuestro subconjunto se vuelve a medir.}
 \column{0.37\textwidth}\footnotesize
 \begin{itemize}
 \item El original falla por \alert{convención} (dónde ubicar, \texttt{result}, API inventada), no
   por geometría.
-\item Con 200--250 ítems, McNemar da $p \ll 0{,}001$.
+\item Con 50 ítems, McNemar todavía detecta diferencias grandes (A contra C), pero \alert{no} las chicas (B contra C).
 \item El riesgo es \alert{inflar} la diferencia: por eso el brazo 2-shot y el filtro de
   duplicados.
 \item El publicado marca \alert{cuánto falta}: la distancia entre C y D es lo que aportarían más datos.
@@ -407,8 +474,8 @@ IoU medio & 0,05--0,20 & 0,15--0,35 & 0,40--0,55 & \color{morado}0,59 \\
 \end{frame}
 
 \begin{frame}[standout]
-Dataset oficial $\rightarrow$ tres brazos + el publicado con el mismo prompt $\rightarrow$\\
-evaluación ejecutable y pareada
+Dataset oficial $\rightarrow$ estimador $\rightarrow$ LoRA en 3 h de CPU $\rightarrow$\\
+cuatro brazos con el mismo prompt, evaluados pieza por pieza
 \end{frame}
 
 \begin{frame}{Referencias}
@@ -419,6 +486,8 @@ evaluación ejecutable y pareada
   Datos: \url{https://huggingface.co/datasets/ricemonster/Text-to-CadQuery}
 \item M. S. Khan et al. \emph{Text2CAD: Generating Sequential CAD Designs from Beginner-to-Expert Level
   Text Prompts}. NeurIPS 2024, arXiv:2409.17106.\\ \url{https://huggingface.co/datasets/SadilKhan/Text2CAD}
+\item Abundant Frontier Institute. \emph{Fine-Tuning Conversation Estimator}.\\
+  \url{https://github.com/abundantfrontier/finetuningconversations}
 \item E. J. Hu et al. \emph{LoRA: Low-Rank Adaptation of Large Language Models}. ICLR 2022.
 \item Qwen Team. \emph{Qwen3 Technical Report}. arXiv:2505.09388, 2025.
 \item Q. McNemar. \emph{Note on the sampling error of the difference between correlated proportions or

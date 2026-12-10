@@ -22,7 +22,7 @@ VERDE = "#55A868"
 ROJO = "#C44E52"
 AMBAR = "#E1A73B"
 MORADO = "#8172B3"
-BRAZOS = ["Original\n0-shot", "Original\n2-shot", "LoRA\nN=2000", "Publicado\n0.5B"]
+BRAZOS = ["Original\n0-shot", "Original\n2-shot", "LoRA\nN≈300", "Publicado\n0.5B"]
 COLORES = [GRIS, AZUL, NARANJA, MORADO]
 ETIQUETAS = ["0-shot", "2-shot", "LoRA", "Publicado"]
 AVISO = "datos simulados: ejemplo de formato, no son resultados"
@@ -141,7 +141,7 @@ def hoja_pareada():
         "Referencia",
         "Original (0-shot)",
         "Original (2-shot)",
-        "LoRA (N = 2000)",
+        "LoRA (N ≈ 300)",
         "Publicado 0.5B",
     ]
     col_color = ["#5a5a5a", GRIS, AZUL, NARANJA, MORADO]
@@ -209,25 +209,23 @@ def hoja_pareada():
 
 # ---------------------------------------------------------------- auditoría del entrenamiento
 def auditoria_entrenamiento(rng):
-    pasos = np.arange(0, 501)
-    tr = (
-        1.45 * np.exp(-pasos / 55)
-        + 0.17
-        + rng.normal(0, 0.025, pasos.size) * np.exp(-pasos / 400)
-    )
-    ev = np.arange(0, 501, 25)
-    va = 1.40 * np.exp(-ev / 55) + 0.235 + 0.00000025 * np.maximum(ev - 300, 0) ** 2
-    lr_max, warm = 2e-4, 25
+    # N = 300 conversaciones, lote efectivo 8, 1 época: unos 38 pasos (CPU de 3 núcleos)
+    n_pasos = 38
+    pasos = np.arange(0, n_pasos + 1)
+    tr = 1.45 * np.exp(-pasos / 8) + 0.30 + rng.normal(0, 0.04, pasos.size)
+    ev = np.arange(0, n_pasos + 1, 5)
+    va = 1.40 * np.exp(-ev / 8) + 0.38 + 0.0004 * np.maximum(ev - 25, 0) ** 2
+    lr_max, warm = 2e-4, 2
     lr = np.where(
         pasos < warm,
         lr_max * pasos / warm,
-        lr_max * 0.5 * (1 + np.cos(np.pi * (pasos - warm) / (500 - warm))),
+        lr_max * 0.5 * (1 + np.cos(np.pi * (pasos - warm) / (n_pasos - warm))),
     )
-    gn = 2.2 * np.exp(-pasos / 80) + 0.45 + np.abs(rng.normal(0, 0.12, pasos.size))
-    gn[[140, 310]] += [1.8, 1.2]
-    ck = np.arange(50, 501, 50)
-    val_ok = 0.88 - 0.55 * np.exp(-ck / 90) + rng.normal(0, 0.015, ck.size)
-    val_iou = 0.52 - 0.40 * np.exp(-ck / 110) + rng.normal(0, 0.01, ck.size)
+    gn = 2.2 * np.exp(-pasos / 6) + 0.5 + np.abs(rng.normal(0, 0.15, pasos.size))
+    gn[[12, 27]] += [1.5, 1.0]
+    ck = np.array([10, 20, 30, 38])
+    val_ok = 0.80 - 0.45 * np.exp(-ck / 10) + rng.normal(0, 0.02, ck.size)
+    val_iou = 0.42 - 0.30 * np.exp(-ck / 12) + rng.normal(0, 0.01, ck.size)
 
     fig, axs = plt.subplots(2, 2, figsize=(9.6, 5.6))
     a = axs[0, 0]
@@ -238,14 +236,14 @@ def auditoria_entrenamiento(rng):
     a.annotate(
         "mejor checkpoint",
         (best, va.min()),
-        xytext=(best + 25, 0.9),
+        xytext=(best + 2, 1.1),
         arrowprops={"arrowstyle": "->", "color": VERDE},
         color=VERDE,
         fontsize=8,
     )
     a.set(
         title="(a) Pérdida (solo tokens de la respuesta)",
-        xlabel="paso",
+        xlabel="paso (8 conversaciones)",
         ylabel="entropía cruzada",
     )
     a.legend(frameon=False)
@@ -254,17 +252,17 @@ def auditoria_entrenamiento(rng):
     a.set(
         title="(b) Tasa de aprendizaje", xlabel="paso", ylabel=r"lr ($\times 10^{-4}$)"
     )
-    a.text(30, 0.3, "warmup 5 % + coseno", fontsize=8)
+    a.text(3, 0.3, "warmup 5 % + coseno", fontsize=8)
     a = axs[1, 0]
     a.plot(pasos, gn, color="#7f6fb0", lw=0.9)
     a.axhline(1.0, color=ROJO, ls=":", lw=1)
-    a.text(330, 1.08, "clip = 1.0", color=ROJO, fontsize=8)
+    a.text(30, 1.08, "clip = 1.0", color=ROJO, fontsize=8)
     a.set(title="(c) Norma del gradiente", xlabel="paso", ylabel=r"$\|\nabla\|_2$")
     a = axs[1, 1]
     a.plot(ck, val_ok * 100, "s-", color=VERDE, ms=4, label="ejecuta (%)")
     a.plot(ck, val_iou * 100, "^-", color=NARANJA, ms=4, label="IoU medio (x100)")
     a.set(
-        title="(d) Métricas de tarea por checkpoint (50 ítems val)",
+        title="(d) Métricas de tarea por checkpoint (20 ítems val)",
         xlabel="paso",
         ylim=(0, 100),
     )
@@ -276,12 +274,12 @@ def auditoria_entrenamiento(rng):
 
 
 # ---------------------------------------------------------------- auditoría de la evaluación
-def simular_items(rng, n=240):
+def simular_items(rng, n=50):
     ext = rng.choice([1, 2, 3], size=n, p=[0.45, 0.35, 0.20])
     dif = (ext - 1) / 2
-    p_ok = [0.40 - 0.15 * dif, 0.62 - 0.15 * dif, 0.90 - 0.15 * dif, 0.96 - 0.08 * dif]
+    p_ok = [0.40 - 0.15 * dif, 0.62 - 0.15 * dif, 0.78 - 0.2 * dif, 0.96 - 0.08 * dif]
     validos = np.array([rng.random(n) < p for p in p_ok])
-    iou_med = [0.35 - 0.1 * dif, 0.48 - 0.12 * dif, 0.75 - 0.2 * dif, 0.86 - 0.15 * dif]
+    iou_med = [0.35 - 0.1 * dif, 0.48 - 0.12 * dif, 0.62 - 0.2 * dif, 0.86 - 0.15 * dif]
     ious = (
         np.array([np.clip(rng.beta(2 + 6 * m, 2 + 6 * (1 - m)), 0, 1) for m in iou_med])
         * validos
@@ -404,7 +402,7 @@ def auditoria_evaluacion(rng):
         [
             [18, 30, 9, 5, 26, 12],
             [8, 16, 10, 4, 38, 24],
-            [2, 2, 4, 1, 36, 55],
+            [5, 7, 6, 2, 38, 42],
             [1, 1, 3, 1, 30, 64],
         ],
         dtype=float,
@@ -431,29 +429,115 @@ def auditoria_evaluacion(rng):
 
 
 # ---------------------------------------------------------------- datos y escala
+# ---------------------------------------------------------------- presupuesto con el estimador
+# Fórmula y constantes de abundantfrontier/finetuningconversations (src/config/hardware.json):
+# tiempo = épocas * tokens * parámetros * 4 FLOP / (núcleos * 0.01 TFLOPS)
+FLOP_LORA = 4
+TFLOPS_NUCLEO = 0.01e12
+TFLOPS_A100 = 90e12
+PARAMS = 0.6e9
+ROJO_MIN, VERDE_MIN = (
+    500,
+    2000,
+)  # umbrales del estimador para < 3B, LoRA, tarea de dominio
+
+
+def conversaciones_que_caben(horas, tokens, epocas, flops):
+    return horas * 3600 * flops / (epocas * tokens * PARAMS * FLOP_LORA)
+
+
+def presupuesto_cpu():
+    tok = np.linspace(150, 900, 200)
+    fig, a = plt.subplots(figsize=(7.6, 3.6))
+    a.axhspan(1, ROJO_MIN, color=ROJO, alpha=0.08)
+    a.axhspan(ROJO_MIN, VERDE_MIN, color=AMBAR, alpha=0.10)
+    a.axhspan(VERDE_MIN, 1e5, color=VERDE, alpha=0.08)
+    a.text(925, 160, "pocos (< 500)", color=ROJO, fontsize=8, va="center")
+    a.text(925, 1000, "trabajable", color="#9a6b00", fontsize=8, va="center")
+    a.text(925, 4000, "suficiente (≥ 2000)", color=VERDE, fontsize=8, va="center")
+    for epocas, estilo in [(1, "-"), (2, "--")]:
+        n = conversaciones_que_caben(3, tok, epocas, 3 * TFLOPS_NUCLEO)
+        a.plot(
+            tok,
+            n,
+            estilo,
+            color=NARANJA,
+            lw=2,
+            label=f"CPU 3 núcleos, 3 h, {epocas} época{'s' if epocas > 1 else ''}",
+        )
+    a.axvline(250, color=GRIS, ls=":", lw=1)
+    a.text(255, 25, "250: supuesto\ndel estimador", fontsize=7, color=GRIS)
+    a.axvline(428, color=AZUL, ls=":", lw=1)
+    a.text(433, 25, "428: media del\ndataset (Qwen)", fontsize=7, color=AZUL)
+    for x, y, txt in [
+        (
+            300,
+            conversaciones_que_caben(3, 300, 1, 3 * TFLOPS_NUCLEO),
+            "piezas simples\n(≤ 512 tok), 1 época",
+        ),
+        (
+            428,
+            conversaciones_que_caben(3, 428, 2, 3 * TFLOPS_NUCLEO),
+            "todo el dataset,\n2 épocas",
+        ),
+    ]:
+        a.plot(x, y, "o", color="k", ms=5)
+        a.annotate(
+            f"{txt}\n≈ {y:.0f}",
+            (x, y),
+            xytext=(x + 60, y * 2.6),
+            fontsize=7,
+            arrowprops={"arrowstyle": "-", "color": "k", "lw": 0.6},
+        )
+    a.set_yscale("log")
+    a.set(
+        xlim=(150, 1180),
+        ylim=(20, 2e4),
+        xlabel="tokens por conversación (prompt + código)",
+        ylabel="conversaciones que caben",
+    )
+    a.set_title(
+        "Conversaciones que caben en el contenedor CPU de la escuela (fórmula del estimador)"
+    )
+    a.legend(frameon=False, fontsize=8, loc="upper right")
+    n_a100 = conversaciones_que_caben(3, 428, 2, TFLOPS_A100)
+    a.text(
+        155,
+        1.3e4,
+        f"A100: ≈ {n_a100 / 1e6:.1f} M en 3 h (todo el dataset cabe)",
+        fontsize=7.5,
+        color=MORADO,
+    )
+    fig.tight_layout()
+    fig.savefig(OUT / "presupuesto_cpu.pdf")
+    plt.close(fig)
+
+
 def datos_y_escala(rng):
     fig, axs = plt.subplots(1, 2, figsize=(10, 3.4))
     a = axs[0]
     lon = np.minimum(168 + rng.lognormal(np.log(163), 0.95, 20000), 2343)
     a.hist(lon, bins=70, color=AZUL, alpha=0.85)
-    a.axvline(1024, color=ROJO, ls="--")
+    a.axvline(512, color=ROJO, ls="--")
     a.text(
-        1060,
+        540,
         a.get_ylim()[1] * 0.8,
-        f"MAX_LEN = 1024\n{(lon < 1024).mean() * 100:.0f} % cabe",
+        f"MAX_LEN = 512 (CPU)\n{(lon <= 512).mean() * 100:.0f} % cabe",
         color=ROJO,
         fontsize=8,
     )
     a.set(
         title="(g) Longitud en tokens (prompt + código)",
-        xlabel="tokens",
+        xlabel="tokens (tokenizador de Qwen)",
         ylabel="ejemplos",
     )
 
     a = axs[1]
-    ns = np.array([250, 500, 1000, 2000, 5000, 10000])
+    a.axvspan(100, 450, color=NARANJA, alpha=0.08)
+    a.text(115, 0.64, "cabe en CPU\n(3 núcleos, 3 h)", fontsize=7, color=NARANJA)
+    ns = np.array([100, 200, 300, 450, 1000, 2000, 5000])
     m = 0.56 - 0.42 * np.exp(-ns / 2500)
-    lo, hi = m - 0.04 - 0.02 * (ns < 1000), m + 0.04 + 0.02 * (ns < 1000)
+    lo, hi = m - 0.05 - 0.03 * (ns < 500), m + 0.05 + 0.03 * (ns < 500)
     a.fill_between(ns, lo, hi, color=NARANJA, alpha=0.25)
     a.plot(ns, m, "o-", color=NARANJA, label="LoRA (simulado)")
     a.axhline(0.25, color=AZUL, ls=":", label="original 2-shot (simulado)")
@@ -469,9 +553,9 @@ def datos_y_escala(rng):
     a.set_xscale("log")
     a.set(
         title="(h) Curva de datos: N contra IoU (test sin duplicados)",
-        xlabel="ejemplos de entrenamiento N",
+        xlabel="conversaciones de entrenamiento N",
         ylabel="IoU medio",
-        ylim=(0, 0.7),
+        ylim=(0, 0.72),
     )
     a.legend(frameon=False, fontsize=7, loc="lower right")
     fig.suptitle(
@@ -490,6 +574,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(SEED)
     hoja_pareada()
+    presupuesto_cpu()
     auditoria_entrenamiento(rng)
     auditoria_evaluacion(rng)
     datos_y_escala(rng)
