@@ -44,6 +44,14 @@ PATH=".venv/bin:$PATH" bash entrenar.sh
 # 5. Ver resultados
 .venv/bin/python tabla_resumen.py                              # tabla por pieza
 .venv/bin/python ver_resultados.py --brazo C_ajustado --pieza 11   # esperado vs. generado
+
+# 6. Prueba honesta: solo piezas sin gemelo en train, y pruebas pareadas
+.venv/bin/python experimento_base.py --n 30 --semilla 1 --sin-duplicados \
+  --brazos A_cero B_ejemplos --nombre Qwen3-1.7B_nuevas
+.venv/bin/python experimento_base.py --n 30 --semilla 1 --sin-duplicados \
+  --brazos C_ajustado --modelo modelos/qwen3-1.7b-cad --nombre Qwen3-1.7B_nuevas
+.venv/bin/python tabla_resumen.py --modelo Qwen3-1.7B_nuevas --brazos A_cero B_ejemplos C_ajustado
+.venv/bin/python estadistica.py --modelo Qwen3-1.7B_nuevas --a B_ejemplos --b C_ajustado
 ```
 
 Otros: `probar_qwen.py` (una pieza suelta, con métricas), `chat_qwen.py` (chat local con cualquier
@@ -60,6 +68,7 @@ modelo, incluido `modelos/qwen3-1.7b-cad`), `evaluar_cad.py --pred a.py --gt b.p
 | `entrenar.sh` | Fine-tuning LoRA con MLX y fusión del adaptador |
 | `probar_qwen.py`, `chat_qwen.py` | Pruebas interactivas |
 | `tabla_resumen.py`, `ver_resultados.py` | Lectura de resultados |
+| `estadistica.py` | Pruebas pareadas entre dos brazos: McNemar y bootstrap del IoU |
 
 ## Métricas (`evaluar_cad.py`)
 
@@ -97,7 +106,48 @@ sin él, *out of memory*). 45 min en M5.
 |---|---|---|---|---|---|---|---|
 | Pérdida de validación | 1,461 | 0,245 | 0,200 | 0,189 | 0,223 | 0,179 | 0,187 |
 
-## Resultados: 20 piezas de test (semilla 0)
+## Resultado principal: 30 piezas nunca vistas
+
+30 piezas de test (semilla 1) **sin gemelo** en ninguna de las 158 276 de train
+(`filtrar_duplicados.py`), distintas de las de la prueba de 20.
+
+| | A_cero (original) | B_ejemplos (mejor prompt) | **C_ajustado (fine-tuning)** |
+|---|---|---|---|
+| Ejecuta | 13 % | 67 % | **83 %** |
+| Medidas ±5 % | 3 % | 10 % | **30 %** |
+| Volumen ±10 % | 3 % | 17 % | **30 %** |
+| Centro | 0 % | 7 % | **33 %** |
+| Estricto | 0 % | 0 % | **20 %** |
+| IoU medio | 0,006 | 0,082 | **0,274** |
+| IoU forma medio | 0,064 | 0,299 | **0,400** |
+| Forma ≥ 0,7 | 2/30 | 5/30 | **8/30** |
+
+**C contra B, pareado pieza por pieza** (`estadistica.py`):
+
+| Métrica | Solo C acierta | Solo B acierta | p (McNemar) |
+|---|---|---|---|
+| Ejecuta | 9 | 4 | 0,267 |
+| Medidas ±5 % | 7 | 1 | 0,070 |
+| Volumen ±10 % | 8 | 4 | 0,388 |
+| Centro | 10 | 2 | **0,039** |
+| Estricto | 6 | 0 | **0,031** |
+
+| Métrica | Diferencia media (C − B) | IC 95 % bootstrap |
+|---|---|---|
+| IoU | +0,192 | **[+0,054; +0,338]** |
+| IoU centrado | +0,190 | **[+0,062; +0,325]** |
+| IoU forma | +0,101 | [−0,057; +0,266] |
+
+**Lectura:** el fine-tuning produce piezas correctas que el mejor prompt no logra (6 pasan el criterio
+estricto contra 0) y, sobre todo, aprende la convención del dataset para **ubicar y orientar** la pieza:
+gana con claridad en IoU real y en centro. En forma pura la ventaja (+0,10) aún no es significativa con
+30 piezas: B a veces acierta la forma pero la deja mal puesta. Para afinar: más piezas (≥ 100), más
+iteraciones (solo se usó el 1,5 % de train) o un learning rate mayor (1e-4 es lo habitual en LoRA).
+
+## Prueba inicial: 20 piezas de test (semilla 0)
+
+Primera corrida, **sin filtrar gemelos**: sirve para ver los cuatro brazos de prompt, pero sobreestima a C.
+(Se corrió antes de que "IoU forma" tomara el máximo con el IoU real; solo cambia la pieza 17 de C.)
 
 | | A_cero | A_reglas | B_ejemplos | B_reintento | **C_ajustado** |
 |---|---|---|---|---|---|
@@ -109,8 +159,8 @@ sin él, *out of memory*). 45 min en M5.
 | IoU forma medio | 0,089 | 0,122 | 0,147 | 0,147 | **0,520** |
 
 **Ojo:** 8 de estas 20 piezas tienen un gemelo en train (en todo test, el 45,8 %). En las 12 sin gemelo,
-C tiene IoU medio 0,201 (contra 0,556 en las 8 con gemelo), así que la tabla de arriba **sobreestima** a C.
-La comparación honesta es sobre piezas sin gemelo (`--sin-duplicados`).
+C tiene IoU medio 0,201 (contra 0,556 en las 8 con gemelo), así que esta tabla **sobreestima** a C.
+La comparación honesta es la de las 30 piezas nunca vistas, arriba.
 
 **Por qué falla el modelo original:** traduce literalmente los pasos del texto a funciones que no existen.
 El 63 % de los prompts de test dice "scale" y Qwen escribe `.scale()`; también inventa `cq.Euler`,
