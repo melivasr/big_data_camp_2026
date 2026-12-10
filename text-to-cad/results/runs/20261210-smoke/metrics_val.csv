@@ -1,0 +1,11 @@
+uid,ejecuta_lora,iou_lora,error_lora
+00842624,0,0.0,AttributeError: module 'cadquery' has no attribute 'circle'
+00763958,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys'
+00593025,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale'
+00562476,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale'
+00503684,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale'
+00222413,0,0.0,TypeError: 'float' object is not subscriptable
+00650792,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular'
+00051433,0,0.0,AttributeError: 'Workplane' object has no attribute 'rotateZ'
+00236238,0,0.0,ValueError: No pending wires present
+00574139,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale'
