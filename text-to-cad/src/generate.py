@@ -1,0 +1,92 @@
+"""
+Pasos 3 y 5: generar código CadQuery para un split, con el modelo original o con el adaptador LoRA.
+
+  python generate.py --split test --tag base
+  python generate.py --split test --tag lora --adapter ../outputs/lora
+  python generate.py --split val  --tag lora --adapter ../outputs/lora
+
+Salida: outputs/gen/<split>_<tag>.jsonl con {uid, output, n_tokens}. Mismo system prompt que el
+entrenamiento, sin modo thinking y con decodificación greedy, para que la comparación sea justa.
+"""
+
+import argparse
+import time
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+from common import DATA, OUTPUTS, load_split, prompt_messages, write_jsonl
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="Qwen/Qwen3-1.7B")
+    ap.add_argument("--adapter", default=None, help="carpeta del adaptador LoRA")
+    ap.add_argument("--split", default="test", choices=["test", "val"])
+    ap.add_argument("--tag", required=True, help="base | lora")
+    ap.add_argument("--data_dir", default=str(DATA))
+    ap.add_argument("--batch_size", type=int, default=32)
+    ap.add_argument("--max_new_tokens", type=int, default=1024)
+    ap.add_argument("--limit", type=int, default=None)
+    args = ap.parse_args()
+
+    rows = load_split(args.split, args.data_dir)[: args.limit]
+    tok = AutoTokenizer.from_pretrained(args.model, padding_side="left")
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model, torch_dtype=torch.bfloat16, device_map="cuda"
+    )
+    if args.adapter:
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(model, args.adapter)
+        model = model.merge_and_unload()  # más rápido al generar
+    model.eval()
+
+    prompts = [
+        tok.apply_chat_template(
+            prompt_messages(r),
+            tokenize=False,
+            add_generation_prompt=True,
+            enable_thinking=False,
+        )
+        for r in rows
+    ]
+    # Ordenar por largo reduce el relleno dentro de cada lote
+    order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
+    outputs: dict[int, dict] = {}
+    t0 = time.time()
+    for b in range(0, len(order), args.batch_size):
+        idx = order[b : b + args.batch_size]
+        enc = tok([prompts[i] for i in idx], return_tensors="pt", padding=True).to(
+            "cuda"
+        )
+        with torch.no_grad():
+            gen = model.generate(
+                **enc,
+                max_new_tokens=args.max_new_tokens,
+                do_sample=False,
+                temperature=None,
+                top_p=None,
+                top_k=None,
+                pad_token_id=tok.pad_token_id,
+            )
+        new = gen[:, enc["input_ids"].shape[1] :]
+        for i, seq in zip(idx, new):
+            n = int((seq != tok.pad_token_id).sum())
+            outputs[i] = {
+                "uid": rows[i]["uid"],
+                "output": tok.decode(seq, skip_special_tokens=True),
+                "n_tokens": n,
+            }
+        print(
+            f"{min(b + args.batch_size, len(order))}/{len(order)}  {time.time() - t0:.0f} s",
+            flush=True,
+        )
+
+    out = OUTPUTS / "gen" / f"{args.split}_{args.tag}.jsonl"
+    write_jsonl([outputs[i] for i in range(len(rows))], out)
+    print(f"{len(rows)} salidas en {time.time() - t0:.0f} s -> {out}")
+
+
+if __name__ == "__main__":
+    main()
