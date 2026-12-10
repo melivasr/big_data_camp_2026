@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Pipeline completo en la A100. Correr dentro de tmux, con el entorno conda activado:
+#   conda activate t2cq && bash text-to-cad/scripts/run_a100.sh
+# Prueba de humo (minutos): SMOKE=1 bash text-to-cad/scripts/run_a100.sh
+set -euo pipefail
+cd "$(dirname "$0")/../src"
+
+MODEL=${MODEL:-Qwen/Qwen3-1.7B}
+if [[ "${SMOKE:-0}" == "1" ]]; then
+  N_TRAIN=40; N_VAL=10; N_TEST=10; EPOCHS=1
+else
+  N_TRAIN=${N_TRAIN:-3500}; N_VAL=${N_VAL:-750}; N_TEST=${N_TEST:-750}; EPOCHS=${EPOCHS:-3}
+fi
+mkdir -p ../results
+DUR=../results/duraciones.md
+{
+  echo "# Duraciones en la A100 ($(date '+%Y-%m-%d %H:%M'))"
+  echo
+  echo "Modelo: $MODEL · train/val/test: $N_TRAIN/$N_VAL/$N_TEST · épocas: $EPOCHS · GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"
+  echo
+  echo "| Paso | Duración |"
+  echo "|---|---|"
+} > "$DUR"
+
+paso() {  # paso "nombre" comando...
+  local nombre=$1; shift
+  echo "==> $nombre"
+  local t0=$(date +%s)
+  "$@"
+  local s=$(( $(date +%s) - t0 ))
+  printf '| %s | %d min %02d s |\n' "$nombre" $((s / 60)) $((s % 60)) >> "$DUR"
+}
+
+paso "1. Preprocesamiento" python preprocessing.py --model "$MODEL" --out ../data \
+  --n_train "$N_TRAIN" --n_val "$N_VAL" --n_test "$N_TEST"
+paso "2a. STL de referencia (test)" python make_gt_stl.py --split test
+paso "2b. STL de referencia (val)" python make_gt_stl.py --split val
+paso "3. Generación test, original" python generate.py --model "$MODEL" --split test --tag base
+paso "4. Ajuste LoRA" python train_lora.py --model "$MODEL" --epochs "$EPOCHS"
+paso "5a. Generación test, LoRA" python generate.py --model "$MODEL" --split test --tag lora --adapter ../outputs/lora
+paso "5b. Generación val, LoRA" python generate.py --model "$MODEL" --split val --tag lora --adapter ../outputs/lora
+paso "6a. Evaluación test (pareada)" python evaluate.py --split test --tags base lora
+paso "6b. Evaluación val (LoRA)" python evaluate.py --split val --tags lora
+paso "7. Figuras" python figures.py
+
+echo >> "$DUR"
+echo "Estimación previa para el ajuste (tabla_modelos_vs_muestras.md, 1.7B): ~12 min con 5000 muestras y 2 épocas." >> "$DUR"
+cat "$DUR"

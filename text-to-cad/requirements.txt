@@ -1,0 +1,10 @@
+# Entorno de la A100 (conda create -n t2cq python=3.11). Instalar torch para CUDA 12 primero:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+torch>=2.4
+transformers>=4.51  # soporte de Qwen3
+peft>=0.13
+accelerate>=1.0
+datasets>=3.0
+cadquery>=2.4
+numpy>=1.26
+matplotlib>=3.8
