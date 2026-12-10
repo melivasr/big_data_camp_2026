@@ -1,0 +1,5 @@
+# Mac con Apple Silicon, Python 3.14 (probado en M5, 16 GB)
+torch>=2.15
+transformers>=5.26
+cadquery>=2.8
+mlx-lm[train]>=0.32
