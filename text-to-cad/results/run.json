@@ -1,1 +1,1 @@
-{"corrida": "20261210-it3", "modelo": "Qwen/Qwen3-1.7B", "n_train": 400, "n_val": 50, "n_test": 50, "epocas": 2, "commit": "78cce59"}
+{"corrida": "20261210-it4", "modelo": "Qwen/Qwen3-1.7B", "n_train": 800, "n_val": 100, "n_test": 100, "epocas": 2, "commit": "4aa85da"}
