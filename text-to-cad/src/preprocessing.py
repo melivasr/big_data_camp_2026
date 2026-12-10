@@ -154,7 +154,10 @@ def main():
             {"role": "user", "content": ex["input"].strip()},
             {"role": "assistant", "content": ex["code"]},
         ]
-        n_tok = len(tok.apply_chat_template(msgs, tokenize=True))
+        # En transformers 5, apply_chat_template(tokenize=True) devuelve un BatchEncoding (dict):
+        # len() daría el número de claves. Se cuenta sobre el texto renderizado.
+        text = tok.apply_chat_template(msgs, tokenize=False, enable_thinking=False)
+        n_tok = len(tok(text, add_special_tokens=False)["input_ids"])
         return {"messages": msgs, "n_tok": n_tok}
 
     ds = ds.map(to_messages, num_proc=args.num_proc)
