@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../src"
 
 MODEL=${MODEL:-Qwen/Qwen3-1.7B}
 if [[ "${SMOKE:-0}" == "1" ]]; then
-  N_TRAIN=40; N_VAL=10; N_TEST=10; EPOCHS=1
+  N_TRAIN=${N_TRAIN:-40}; N_VAL=${N_VAL:-10}; N_TEST=${N_TEST:-10}; EPOCHS=${EPOCHS:-1}
 else
   N_TRAIN=${N_TRAIN:-3500}; N_VAL=${N_VAL:-750}; N_TEST=${N_TEST:-750}; EPOCHS=${EPOCHS:-3}
 fi
@@ -43,7 +43,8 @@ paso "1. Preprocesamiento" python preprocessing.py --model "$MODEL" --out ../dat
 paso "2a. STL de referencia (test)" python make_gt_stl.py --split test
 paso "2b. STL de referencia (val)" python make_gt_stl.py --split val
 paso "3. Generación test, original" python generate.py --model "$MODEL" --split test --tag base
-paso "4. Ajuste LoRA" python train_lora.py --model "$MODEL" --epochs "$EPOCHS"
+paso "4. Ajuste LoRA" python train_lora.py --model "$MODEL" --epochs "$EPOCHS" \
+  --lr "${LR:-2e-4}" --batch_size "${BATCH:-4}" --grad_accum "${ACCUM:-4}" --rank "${RANK:-16}"
 paso "5a. Generación test, LoRA" python generate.py --model "$MODEL" --split test --tag lora --adapter ../outputs/lora
 paso "5b. Generación val, LoRA" python generate.py --model "$MODEL" --split val --tag lora --adapter ../outputs/lora
 paso "6a. Evaluación test (pareada)" python evaluate.py --split test --tags base lora
