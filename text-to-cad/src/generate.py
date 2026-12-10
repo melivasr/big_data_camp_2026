@@ -10,6 +10,10 @@ entrenamiento, sin modo thinking y con decodificación greedy, para que la compa
 """
 
 import argparse
+import os
+
+# transformers 5 descarga kernels del Hub al entrenar; sin token falla con 429. Se usan los de PyTorch.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
 import time
 
 import torch

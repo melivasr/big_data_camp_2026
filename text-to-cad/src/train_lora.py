@@ -9,6 +9,10 @@ cruzada contra épocas, y se guarda el mejor adaptador según eval_loss.
 """
 
 import argparse
+import os
+
+# transformers 5 descarga kernels del Hub al entrenar; sin token falla con 429. Se usan los de PyTorch.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
 import json
 import math
 import time
