@@ -69,6 +69,7 @@ modelo, incluido `modelos/qwen3-1.7b-cad`), `evaluar_cad.py --pred a.py --gt b.p
 | `probar_qwen.py`, `chat_qwen.py` | Pruebas interactivas |
 | `tabla_resumen.py`, `ver_resultados.py` | Lectura de resultados |
 | `estadistica.py` | Pruebas pareadas entre dos brazos: McNemar y bootstrap del IoU |
+| `figuras.py` | Artifacts de resultados con el formato de `text-to-cad/`: resumen, CSV y figuras |
 
 ## Métricas (`evaluar_cad.py`)
 
@@ -105,6 +106,23 @@ sin él, *out of memory*). 45 min en M5.
 | Iteración | 0 | 100 | 200 | 300 | 400 | 500 | 600 |
 |---|---|---|---|---|---|---|---|
 | Pérdida de validación | 1,461 | 0,245 | 0,200 | 0,189 | 0,223 | 0,179 | 0,187 |
+
+## Artifacts (`resultados/`)
+
+Mismo formato que el pipeline de la A100 (`text-to-cad/results/`), generados con
+`python figuras.py` a partir de la prueba de 30 piezas nunca vistas:
+
+| Archivo | Contenido |
+|---|---|
+| `resumen_test.md` | Tabla por modelo con IC 95 %, McNemar y diferencias pareadas de IoU |
+| `metrics_test.csv` | Una fila por pieza: ejecuta, estricto, IoU, IoU forma y error de cada brazo |
+| `entropia_vs_iteraciones.{pdf,png}` | Pérdida de train y val del fine-tuning |
+| `iou_comparado.{pdf,png}` | (a) tasas por modelo, (b) LoRA contra la mejor línea base pieza por pieza, (c) distribución acumulada del IoU |
+| `train_log.json` | Pérdidas extraídas del log de `mlx_lm` (para regenerar la curva sin el log) |
+
+![IoU comparado](resultados/iou_comparado.png)
+
+![Entropía contra iteraciones](resultados/entropia_vs_iteraciones.png)
 
 ## Resultado principal: 30 piezas nunca vistas
 
