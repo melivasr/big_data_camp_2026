@@ -1,0 +1,4073 @@
+corrida,split,modelo,uid,ejecuta,iou,error,tokens,codigo
+20261210-it1,test,base,00739262,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',298,"```python
+import cadquery as cq
+
+# Set up coordinate system with Euler angles (0°, 90°, 0°) and translation vector (0, 0, 0.1)
+# This creates a coordinate system where the x-axis is along the length, y-axis is along the width, and z-axis is along the height
+# The translation vector is (0, 0, 0.1) to move the sketch into the correct position
+
+# Create a 2D sketch of the first face
+sketch = cq.Workplane(""XY"").boundedRect(0, 0, 0.75, 0.346875)
+
+# Scale the sketch to fit the desired dimensions (already set)
+# Transform the sketch into 3D by rotating and translating
+# Rotate the sketch around the z-axis by 90° (to align with the coordinate system)
+# Translate the sketch to (0, 0, 0.1) to position it correctly
+
+transformed_sketch = sketch.rotate(cq.Vector(0, 0, 1), cq.Angle(90)).translate(cq.Vector(0, 0, 0.1))
+
+# Extrude the sketch to create the solid body
+result = transformed_sketch.extrude(cq.Vector(0, 0, 0.28125))
+
+# Display the result
+result
+```"
+20261210-it1,test,base,00670180,0,0.0,"SyntaxError: '(' was never closed (<string>, line 4)",1024,"```python
+import cadquery as cq
+
+# Create the base faces
+face1 = cq.Workplane('XY').pushFace().add(cq.Workplane().add(cq.Circle(0.35).extrude(0.15)).add(cq.Circle(0.25).extrude(0.15)).add(cq.Circle(0.15).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).e"
+20261210-it1,test,base,00650988,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',128,"```python
+import cadquery as cq
+
+# Define the base dimensions
+length = 0.75
+width = 0.4375
+height = 0.4375
+
+# Create the rectangular base
+base = cq.Workplane('XY').rectangular(length, width, height)
+
+# Create the curved surface (a half-cylinder for symmetry)
+curved_surface = cq.Workplane('XY').circle(radius=height / 2).extrude(height)
+
+# Combine the base and curved surface
+result = base.union(curved_surface)
+
+# Display the result (optional)
+result.show()
+```"
+20261210-it1,test,base,00865943,0,0.0,TypeError: 'float' object is not subscriptable,51,"```python
+import cadquery as cq
+
+# Set up a coordinate system
+cq.Workplane('XY').rect(0, 0, 0.75, 0.24).extrude(0.24)
+```"
+20261210-it1,test,base,00494016,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatShaded',541,"```python
+import cadquery as cq
+
+# Create the L-shaped bracket
+result = cq.Workplane('XY').flatShaded()
+
+# Add the first face with two concentric circles
+result = result.add(cq.Circle(0.1).center(0, 0).radius(0.1).extrude(0.017))
+result = result.add(cq.Circle(0.05).center(0, 0).radius(0.05).extrude(0.017))
+
+# Add the second face with lines and arcs
+result = result.add(cq.Line(0, 0).to(0.384, 0).extrude(0.017))
+result = result.add(cq.Arc(0.384, 0, 0.1, 0.05).extrude(0.017))
+
+# Add the third face with a larger arc and a smaller inner circle
+result = result.add(cq.Arc(0.384, 0, 0.15, 0.05).extrude(0.017))
+result = result.add(cq.Circle(0.075).center(0, 0).radius(0.075).extrude(0.017))
+
+# Add the fourth face with two concentric circles
+result = result.add(cq.Circle(0.1).center(0, 0).radius(0.1).extrude(0.017))
+result = result.add(cq.Circle(0.05).center(0, 0).radius(0.05).extrude(0.017))
+
+# Add the fifth face with a small circle and an arc
+result = result.add(cq.Circle(0.03).center(0, 0).radius(0.03).extrude(0.017))
+result = result.add(cq.Arc(0.03, 0, 0.015, 0.005).extrude(0.017))
+
+# Add the sixth face with two concentric circles
+result = result.add(cq.Circle(0.1).center(0, 0).radius(0.1).extrude(0.017))
+result = result.add(cq.Circle(0.05).center(0, 0).radius(0.05).extrude(0.017))
+
+# Final result
+result
+```"
+20261210-it1,test,base,00129658,0,0.0,AttributeError: module 'cadquery' has no attribute 'Circle',224,"```python
+import cadquery as cq
+
+# Create a 2D circle
+circle = cq.Circle(1.0).center(cq.Vector(0, 0, 0)).radius(0.5)
+
+# Scale the circle down
+scaled_circle = circle.scale(cq.Vector(0, 0, 0), 0.75)
+
+# Create a 3D sketch from the scaled circle
+sketch = scaled_circle.sketch()
+
+# Apply necessary rotations and translations (example: rotate 90 degrees around Z-axis)
+sketch.rotate(cq.Vector(0, 0, 1), 90)
+
+# Extrude the sketch in both positive and negative Z directions
+extruded_top = sketch.extrude(cq.Vector(0, 0, 1), 0.0896)
+extruded_bottom = sketch.extrude(cq.Vector(0, 0, -1), 0.0896)
+
+# Combine the extruded parts to form the cylinder
+result = extruded_top.union(extruded_bottom)
+```"
+20261210-it1,test,base,00546750,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',207,"```python
+import cadquery as cq
+
+# Create a new coordinate system
+coord_system = cq.CoordSys()
+
+# Create a new face for the sketch
+face = coord_system.newFace()
+
+# Draw a circle on the face
+circle = face.circle(60)  # Radius of 60 mm
+
+# Scale the sketch to the desired size (e.g., 75 mm height)
+scaled_circle = circle.scale(75)  # Height of 75 mm
+
+# Rotate the sketch to create a vertical cylinder
+rotated_circle = scaled_circle.rotate(90)  # Rotate 90 degrees to make it vertical
+
+# Translate the sketch to create a 3D shape
+translated_circle = rotated_circle.translate(0, 0, 75)  # Translate along the z-axis
+
+# Extrude the sketch along the normal direction (z-axis)
+result = translated_circle.extrude(75)  # Extrude along the z-axis
+
+result
+```"
+20261210-it1,test,base,00270779,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',252,"```python
+import cadquery as cq
+
+# Create a coordinate system with specified Euler angles and translation
+# (Assuming Euler angles are defined as roll, pitch, yaw)
+# Replace with actual values if needed
+euler_angles = (0, 0, 0)  # Example: no rotation
+translation = (0, 0, 0)
+
+# Create a new coordinate system
+coordinate_system = cq.CoordinateSystem(euler_angles, translation)
+
+# Draw a two-dimensional sketch on the first face
+sketch = coordinate_system.face(0).sketch()
+
+# Add eight lines to the sketch (example: horizontal lines)
+for i in range(8):
+    sketch.line(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0))
+
+# Scale the sketch
+scaled_sketch = sketch.scale(0.75)
+
+# Transform the sketch into a three-dimensional model by rotating and translating
+transformed_sketch = scaled_sketch.rotate(euler_angles).translate(translation)
+
+# Extrude the sketch to create a solid body
+result = transformed_sketch.extrude(0.75)  # Extrusion height of 0.75 units
+```"
+20261210-it1,test,base,00136609,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatness',339,"```python
+import cadquery as cq
+
+# Create the first part: chain link with two circular loops and a straight bar
+part1 = cq.Workplane('XY').flatness(0.01).box(0.18, 0.49, 0.01)
+
+# Create the second part: cylindrical object with diameter 0.10 and height 0.14
+part2 = cq.Workplane('XY').box(0.10, 0.14, 0.10)
+
+# Create the third part: cylindrical object with diameter 0.10 and height 0.17
+part3 = cq.Workplane('XY').box(0.10, 0.17, 0.10)
+
+# Create the fourth part: cylindrical object with hollow center, diameter 0.14, height 0.09
+part4 = cq.Workplane('XY').box(0.14, 0.09, 0.14).hole(0.07, 0.07, 0.07)
+
+# Create the fifth part: cylindrical object with hollow center, diameter 0.14, height 0.12
+part5 = cq.Workplane('XY').box(0.14, 0.12, 0.14).hole(0.07, 0.07, 0.07)
+
+# Assemble all parts into a single solid
+result = part1 + part2 + part3 + part4 + part5
+```"
+20261210-it1,test,base,00007528,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',164,"```python
+import cadquery as cq
+
+# Create a new coordinate system with default settings
+cq.Workplane().basis()
+
+# Draw a two-dimensional sketch with two concentric circles
+circle1 = cq.Workplane().circle(0.05).center(0, 0)
+circle2 = cq.Workplane().circle(0.025).center(0, 0)
+
+# Scale the sketch down to fit the desired dimensions
+scale_factor = 0.1071 / 0.05  # Diameter of the cylinder
+sketch = cq.Workplane().union(circle1, circle2).scale(scale_factor)
+
+# Extrude the sketch to form a solid body
+result = sketch.extrude(0.75)
+
+# Display the result
+result
+```"
+20261210-it1,test,base,00083886,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',139,"```python
+import cadquery as cq
+
+# Create a new coordinate system with default settings
+coord_system = cq.CoordSys()
+
+# Draw a rectangular shape on a new face
+rect_face = coord_system.newFace()
+rect_face.rect(0.75, 0.5)
+
+# Scale the rectangle to reduce its size by 25%
+scaled_rect = rect_face.scale(0.75 * 0.75, 0.5 * 0.75)
+
+# Extrude the scaled rectangle to a depth of 0.0156 units
+result = scaled_rect.extrude(0.0156)
+
+result
+```"
+20261210-it1,test,base,00767980,0,0.0,AttributeError: 'Workplane' object has no attribute 'square',310,"```python
+import cadquery as cq
+
+# First part: Square plate with complex central hole
+first_sketch = cq.Workplane('XY').square(0.75, 0.7224).center(0, 0)
+first_sketch = first_sketch.cut(cq.Workplane('XY').circle(0.35).extrude(0.0014))
+
+# Scale, rotate, and translate the first sketch
+first_sketch = first_sketch.scale(1, 1, 1).rotate(0, 0, 1, 0.5).translate(0, 0, 0.0014)
+
+# Second part: Square plate with simpler central rectangular hole
+second_sketch = cq.Workplane('XY').square(0.75, 0.7224).center(0, 0)
+second_sketch = second_sketch.cut(cq.Workplane('XY').rect(0.15, 0.15).extrude(0.0015))
+
+# Scale, rotate, and translate the second sketch
+second_sketch = second_sketch.scale(1, 1, 1).rotate(0, 0, 1, 0.5).translate(0, 0, 0.0015)
+
+# Combine the two parts by removing the second extruded shape from the first
+result = first_sketch - second_sketch
+```"
+20261210-it1,test,base,00536287,1,0.0,,189,"```python
+import cadquery as cq
+
+# Create the U-shaped profile
+u_profile = cq.Workplane('XY').rect(0.2111, 0.1056).extrude(0.375)
+
+# Create the cube with a curved top surface
+cube = cq.Workplane('XY').rect(0.3452, 0.2732).extrude(0.2483)
+
+# Create the cylindrical holes
+hole1 = cq.Workplane('XY').circle(0.0439 / 2).extrude(0.2732)
+hole2 = cq.Workplane('XY').circle(0.0422 / 2).extrude(0.2732)
+
+# Assemble the parts
+result = u_profile.union(cube).union(hole1).union(hole2)
+```"
+20261210-it1,test,base,00305939,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',299,"```python
+import cadquery as cq
+
+# Define the coordinate system with Euler angles and translation
+euler_angles = (0, 0, 0)  # Default coordinate system
+translation = (0, 0, 0)
+
+# Create a new coordinate system
+coordinate_system = cq.CoordinateSystem(euler_angles, translation)
+
+# Draw a 2D sketch on the first face (assuming the first face is the XY plane)
+sketch = coordinate_system.create_sketch()
+
+# Add a rectangle with curved top and bottom edges
+rectangle = sketch.rectangle(0.42, 0.54)  # Length and width
+arc = sketch.arc(0.42, 0.54, 0.09)  # Radius, length, height
+
+# Combine the rectangle and arc into a single sketch
+sketch = sketch.union(rectangle, arc)
+
+# Scale the sketch to fit the desired dimensions (0.42, 0.54, 0.09)
+scaled_sketch = sketch.scale(1.0)  # No scaling, as dimensions are already correct
+
+# Transform the scaled sketch into 3D using the coordinate system
+transformed_sketch = scaled_sketch.transform(coordinate_system)
+
+# Extrude the transformed sketch to create a solid body
+result = transformed_sketch.extrude(0.09)  # Height of 0.09 meters
+```"
+20261210-it1,test,base,00047996,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangularL',203,"```python
+import cadquery as cq
+
+# Create the base rectangular box
+base = cq.Workplane('XY').box(0.09375, 0.28125, 0.5625)
+
+# Create the rectangular prism to the right of the base
+prism = cq.Workplane('XY').box(0.4375, 0.28125, 0.5).translate((0.5625, 0, 0))
+
+# Create the L-shaped section to the right of the prism
+l_shape = cq.Workplane('XY').rectangularL(0.21875, 0.28125, 0.09375).translate((0.5625 + 0.4375, 0, 0))
+
+# Combine all parts
+result = base.union(prism).union(l_shape)
+```"
+20261210-it1,test,base,00227367,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',153,"```python
+import cadquery as cq
+
+# Create a new coordinate system aligned with the default axes
+cq.Workplane('XY').basis()
+
+# Draw a rectangular sketch on the first face, forming a loop with four lines
+rect = cq.Workplane('XY').rect(0.3, 0.45)
+
+# Scale the sketch to fit the desired dimensions
+rect.scale(0.5, 0.5, 1)
+
+# Extrude the sketch into a three-dimensional object
+result = rect.extrude(0.5, direction=cq.Vector(0, 0, 1))
+
+# The resulting solid has the specified dimensions
+# The top surface is slightly recessed (not implemented in this basic example)
+```"
+20261210-it1,test,base,00490671,0,0.0,TypeError: Workplane.rotate() missing 2 required positional arguments: 'axisEndPoint' and 'angleDegrees',74,"```python
+import cadquery as cq
+
+# Create a new coordinate system with default angles and positions
+cq.Workplane('XY').rect(1, 1).extrude(0.75).rotate(90).extrude(0.3125).translate((0, 0, 0.3125))
+```"
+20261210-it1,test,base,00440003,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',142,"```python
+import cadquery as cq
+
+# Define the dimensions
+length = 0.75
+width = 0.64
+height = 0.0068
+
+# Create a 2D sketch of a rectangle
+sketch = cq.Workplane('XY').rectangular(angle=0, length=length, width=width)
+
+# Scale the sketch down (optional, for finer control)
+sketch = sketch.scale(0.95)
+
+# Extrude the sketch to create a solid body
+result = sketch.extrude(height=height, direction=cq.Vector(0, 0, 1))
+
+# Display the result (optional)
+result.show()
+```"
+20261210-it1,test,base,00839101,1,0.005709076842814228,,206,"```python
+import cadquery as cq
+
+# Define the cube dimensions
+length = 0.4125
+width = 0.26445
+height = 0.375
+
+# Create a base cube
+cube = cq.Workplane('XY').box(length, width, height)
+
+# Define the coordinate system (Euler angles and translation)
+# For demonstration, we'll use a simple rotation and translation
+# (Euler angles are in radians: roll, pitch, yaw)
+roll = 0.0
+pitch = 0.0
+yaw = 0.0
+translation = (0.0, 0.0, 0.0)
+
+# Apply the coordinate system transformation
+# This is a simplified example; in a real scenario, you would use a transformation matrix
+# For this example, we'll just translate the cube
+translated_cube = cube.translate(translation)
+
+# The final solid is the translated cube
+result = translated_cube
+```"
+20261210-it1,test,base,00780112,0,0.0,AttributeError: 'Workplane' object has no attribute 'trapezoid',348,"```python
+import cadquery as cq
+
+# Create a new coordinate system with specific Euler angles and translation
+# Assuming Euler angles (0, 0, 0) and translation (0, 0, 0) for simplicity
+# You can adjust these as needed
+
+# First 2D sketch: small rectangle
+rect1 = cq.Workplane('XY').rect(0.01, 0.0667).translate((0, 0, 0))
+
+# Second 2D sketch: trapezoidal section above the first shape
+trapezoid = cq.Workplane('XY').trapezoid(0.01, 0.0667, 0.01, 0.0667).translate((0, 0, 0.075))
+
+# Scale the entire sketch
+scaled_rect = rect1 * 0.999  # Scale factor to reduce size
+scaled_trapezoid = trapezoid * 0.999
+
+# Transform the scaled sketch into a 3D object by rotating and translating
+# Assuming rotation and translation based on the coordinate system
+# For simplicity, we'll rotate around Z-axis by 90 degrees and translate
+rotated_and_translated = scaled_trapezoid.rotate(cq.Vector(0, 0, 1), 90).translate((0, 0, 0.075))
+
+# Extrude the sketch to create the final solid body
+result = rotated_and_translated.extrude(0.1)  # Extrude length of 0.1 units
+
+result
+```"
+20261210-it1,test,base,00509010,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',141,"```python
+import cadquery as cq
+
+# Create a new coordinate system
+coord_system = cq.CoordSys()
+
+# Draw a circle on the first face (assuming the first face is the xy-plane)
+circle = coord_system.circle(0.10345)  # Radius of the circle
+
+# Scale the circle to create a 3D shape
+scaled_circle = circle.scale(0.2069)  # Scale factor for height, width, and depth
+
+# Extrude the scaled circle to form a solid body
+result = scaled_circle.extrude(0.2069)  # Extrude along the z-axis
+
+print(result)
+```"
+20261210-it1,test,base,00378692,0,0.0,AttributeError: 'Workplane' object has no attribute 'square',257,"```python
+import cadquery as cq
+
+# Create the first cylindrical object with square base and circular cross-section
+base1 = cq.Workplane(""XY"").square(0.46875, 0.46875).translate((0, 0, 0.1015625))
+circle1 = cq.Circle(0.1015625).center((0, 0)).radius(0.05078125)
+cylinder1 = base1.union(circle1).extrude(0.1015625)
+
+# Create the second cylindrical object with square base and circular cross-section
+base2 = cq.Workplane(""XY"").square(0.4375, 0.4375).translate((0, 0, 0.03125))
+circle2 = cq.Circle(0.03125).center((0, 0)).radius(0.015625)
+cylinder2 = base2.union(circle2).extrude(0.03125)
+
+# Combine both cylinders into a single solid
+result = cylinder1.union(cylinder2)
+```"
+20261210-it1,test,base,00684487,0,0.0,AttributeError: 'Workplane' object has no attribute 'cylindrical',113,"```python
+import cadquery as cq
+
+# Create the larger cylinder
+large_cylinder = cq.Workplane('XY'). cylindrical(0.75, 0.27).extrude(0.4)
+
+# Create the smaller cylinder
+small_cylinder = cq.Workplane('XY'). cylindrical(0.4, 0.23).extrude(0.4)
+
+# Cut the smaller cylinder from the larger one
+result = large_cylinder.cut(small_cylinder)
+
+# Display the result (optional)
+result.show()
+```"
+20261210-it1,test,base,00051216,1,0.06632831504715014,,123,"```python
+import cadquery as cq
+
+# Create the cube with rounded edges and flat top
+cube = cq.Workplane('XY').box(0.75, 0.65, 0.18).fillet(0.01)
+
+# Create the cylindrical hole
+hole = cq.Workplane('XY').cylinder(radius=0.20, height=0.18).translate((0.375, 0.325, 0.09))
+
+# Combine the cube and the hole
+result = cube.union(hole)
+```"
+20261210-it1,test,base,00103537,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',177,"```python
+import cadquery as cq
+
+# Create a new coordinate system aligned with the default axes and origin
+sketch = cq.Workplane('XY').boundedRect(0, 0, 0.075, 0.0375)
+
+# Scale the sketch to the desired size (0.75 units in height, 0.0375 in width, 0.075 in length)
+sketch = sketch.scale(0.75, 0.0375, 0.075)
+
+# Extrude the sketch 0.75 units along the normal direction (Z-axis)
+result = sketch.extrude(0.75, direction=cq.Vector(0, 0, 1))
+
+# The final part is stored in the variable 'result'
+result
+```"
+20261210-it1,test,base,00485129,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',174,"```python
+import cadquery as cq
+
+# Define the translation vector and Euler angles
+translation = (0.1, 0.2, 0.3)
+euler_angles = (0.1, 0.2, 0.3)  # Example angles, adjust as needed
+
+# Create a new coordinate system with the given Euler angles
+new_coord = cq.CoordSys(euler_angles)
+
+# Draw a 2D rectangle on a new face
+rectangle = new_coord.face().rect(0.75, 0.27)
+
+# Transform the rectangle into a 3D object by applying rotation and translation
+transformed_rect = rectangle.transform(translation, euler_angles)
+
+# Extrude the transformed shape to create a solid body
+result = transformed_rect.extrude(0.05)
+
+result
+```"
+20261210-it1,test,base,00513250,1,0.039320703351615374,,108,"```python
+import cadquery as cq
+
+# Create the first cylindrical part
+first_cylinder = cq.Workplane('XY'). cylinder(radius=0.375, height=0.4104)
+
+# Create the second cylindrical part (central hole)
+second_cylinder = cq.Workplane('XY'). cylinder(radius=0.145, height=0.4104)
+
+# Subtract the second cylinder from the first to create the central hole
+result = first_cylinder - second_cylinder
+```"
+20261210-it1,test,base,00418887,0,0.0,Standard_ConstructionError: BRepSweep_Translation::Constructor,108,"```python
+import cadquery as cq
+
+# Create a rectangular base
+base = cq.Workplane('XY').rect(0.75, 0.5).extrude(0)
+
+# Create a horizontal cutout
+cutout = cq.Workplane('XY').rect(0.75, 0.5).extrude(0).translate((0.375, 0, 0.25))
+
+# Subtract the cutout from the base
+result = base - cutout
+```"
+20261210-it1,test,base,00515907,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',166,"```python
+import cadquery as cq
+
+# Create a new coordinate system with default settings
+coord_system = cq.CoordSys()
+
+# Draw a rectangular shape on the first face, forming a closed loop
+rect = cq.Workplane('XY').rect(1, 0.5).extrude(0.0225)
+
+# Scale the rectangle to fit the desired size (length 0.75, width 0.375)
+scaled_rect = rect.scale(0.75 / 1, 0.375 / 0.5, 1)
+
+# Transform the scaled shape into three dimensions and extrude it
+result = scaled_rect.extrude(0.0225)
+
+# The final solid body is stored in 'result'
+result
+```"
+20261210-it1,test,base,00045136,0,0.0,TypeError: Workplane.rotate() missing 1 required positional argument: 'angleDegrees',161,"```python
+import cadquery as cq
+
+# Set up a new coordinate system
+cq.Workplane('XY').rotate(90, (0, 0, 1)).translate((0, 0, 0.1))
+
+# Draw a 2D sketch forming a quadrilateral shape
+quad = cq.Workplane('XY').rect(0.75, 0.741)
+
+# Scale down the quadrilateral and extrude along the normal direction
+scaled_quad = quad.scale(1 / 0.75, 1 / 0.741, 1)
+extruded = scaled_quad.extrude(0.054, direction=(0, 0, 1))
+
+# Final result
+result = extruded
+```"
+20261210-it1,test,base,00660940,1,0.03236501841559605,,50,"```python
+import cadquery as cq
+
+# Create a circular sketch
+circle = cq.Workplane('XY').circle(0.12).extrude(0.75)
+
+# Create the solid cylinder
+result = circle
+```"
+20261210-it1,test,base,00236759,0,0.0,TypeError: Workplane.rotate() missing 1 required positional argument: 'angleDegrees',182,"```python
+import cadquery as cq
+
+# Create a new coordinate system
+cq.Workplane('XY').rotate(90, (0, 0, 1)).translate((0, 0, 0.5)).rotate(90, (0, 0, 1)).translate((0, 0, 0.25))
+
+# Draw a rectangular sketch on a face
+rect = cq.Workplane('XY').rect(0.0375, 0.004)
+
+# Transform the sketch into a three-dimensional object by rotating and translating
+rotated_rect = rect.rotate(90, (0, 0, 1)).translate((0, 0, 0.25))
+
+# Extrude the sketch to form a solid body
+result = rotated_rect.extrude(0.75)
+
+result
+```"
+20261210-it1,test,base,00281542,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',257,"```python
+import cadquery as cq
+
+# Create a new coordinate system with specific rotations and translations
+# (Assuming the rotations and translations are defined as per the problem statement)
+# For the purpose of this example, we'll use a simple transformation (rotation and translation)
+# Replace with actual rotation and translation values as needed
+
+# Step 1: Draw a rectangular shape in a two-dimensional sketch
+rect = cq.Workplane('XY').rect(0.5, 0.454)
+
+# Step 2: Scale the rectangle to fit the desired size
+scaled_rect = rect.scale(0.75, 0.454, 0.0787)
+
+# Step 3: Transform the scaled sketch into three-dimensional space
+# Apply the same rotations and translations used in the initial coordinate system setup
+# (Assuming the transformation is defined as per the problem statement)
+# Replace with actual transformation values as needed
+
+# Step 4: Extrude the transformed sketch to create a solid rectangular top for the cylinder
+result = scaled_rect.extrude(0.0787, direction=cq.Vector(0, 0, 1))
+
+# The final solid is stored in the variable 'result'
+```"
+20261210-it1,test,base,00270871,0,0.0,"ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",226,"```python
+import cadquery as cq
+
+# Define the initial coordinate system with Euler angles (0°, 0°, 0°) and translation vector (0, 0, 0)
+sketch = cq.Workplane(""XYZ"").translate((0, 0, 0))
+
+# Draw a two-dimensional sketch with complex shape (example: a polygon with multiple lines)
+sketch = sketch.ellipse(0.5, 0.5).line((0, 0), (1, 0)).line((1, 0), (1, 1)).line((1, 1), (0, 1)).line((0, 1), (0, 0))
+
+# Scale the sketch down
+sketch = sketch.scale(0.75)
+
+# Rotate and translate the sketch into 3D space
+sketch = sketch.rotate(cq.Euler(0, 45, 0)).translate((0, 0, 0.5))
+
+# Extrude the sketch to create the solid body
+result = sketch.extrude()
+```"
+20261210-it1,test,base,00948128,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',185,"```python
+import cadquery as cq
+
+# Create a new coordinate system aligned with the default axes
+coord_system = cq.CoordSys()
+
+# Draw a circular shape on the first face
+circle = cq.Circle(0.15).center(cq.Point(0, 0, 0))
+
+# Scale the circle to the desired size (0.15 units)
+scaled_circle = circle.scale(0.15)
+
+# Transform the scaled circle into a three-dimensional object without altering its orientation or position
+transformed_circle = scaled_circle.transform(cq.Translation(0, 0, 0))
+
+# Extrude the circular shape along the normal direction to form a solid cylinder
+result = transformed_circle.extrude(cq.Vector(0, 0, 1), height=0.75, width=0.15, length=0.15)
+
+result
+```"
+20261210-it1,test,base,00784614,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',282,"```python
+import cadquery as cq
+
+# Create a new coordinate system with specific Euler angles and a translation vector
+# Assuming Euler angles (roll, pitch, yaw) and translation vector (x, y, z)
+# For example, let's use roll=0, pitch=0, yaw=0 and translation (0, 0, 0)
+# You can adjust these as needed
+
+# Define the 2D sketch
+sketch = cq.Workplane(""XY"").boundedRect(0, 0, 0.1406, 0.1406)
+
+# Draw a complex shape consisting of arcs and lines
+# Example: a square with arcs
+sketch = sketch.boundedRect(0, 0, 0.1406, 0.1406).extrude(0.0703)
+
+# Apply a rotation and translation to the sketch
+rotated_sketch = sketch.rotate(0, 0, 1, 0.0703).translate(0, 0, 0.75)
+
+# Extrude the sketch to create a solid body
+result = rotated_sketch.extrude(0.0703, direction=cq.Vector(0, 0, 1))
+
+# The resulting solid is stored in 'result'
+result
+```"
+20261210-it1,test,base,00612564,0,0.0,TypeError: 'float' object is not subscriptable,199,"```python
+import cadquery as cq
+
+# Create the main rectangular plate
+plate = cq.Workplane('XY').rect(0.4167, 0.75, 0.0208)
+
+# Create the first cutout
+cutout1 = cq.Workplane('XY').rect(0.0429, 0.0272, 0.0021).translate((0.2083, 0.375, 0.001))
+
+# Create the second cutout
+cutout2 = cq.Workplane('XY').rect(0.0397, 0.0224, 0.0021).translate((0.2083, 0.45, 0.001))
+
+# Subtract the cutouts from the plate
+result = plate - cutout1 - cutout2
+```"
+20261210-it1,test,base,00597133,0,0.0,TypeError: 'float' object is not subscriptable,99,"```python
+import cadquery as cq
+
+# Create the first rectangular block
+block = cq.Workplane('XY').rect(0.3, 0.3, 0.75).extrude(0)
+
+# Create the second cylindrical object
+cylinder = cq.Workplane('XY').circle(0.225, 0).extrude(0.3)
+
+# Combine the two parts into a single solid
+result = block.union(cylinder)
+```"
+20261210-it1,test,base,00471387,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',274,"```python
+import cadquery as cq
+
+# Create the rectangular block
+block = cq.Workplane('XY').rectangular(0.255, 0.75, 0.12)
+
+# Create the first circular hole (top)
+hole1 = cq.Workplane('XY').circle(0.0675).extrude(0.12)
+block = block - hole1
+
+# Create the second circular hole (bottom)
+hole2 = cq.Workplane('XY').circle(0.0675).extrude(-0.12)
+block = block - hole2
+
+# Create the larger cylinder on top
+cylinder_large = cq.Workplane('XY').cylinder(0.2025, 0.0375, 0.12)
+cylinder_large = cylinder_large.translate((0, 0, 0.12))
+block = block + cylinder_large
+
+# Create the smaller cylinder on top of the larger cylinder
+cylinder_small = cq.Workplane('XY').cylinder(0.2025, 0.0375, 0.12)
+cylinder_small = cylinder_small.translate((0, 0, 0.24))
+block = block + cylinder_small
+
+result = block
+```"
+20261210-it1,test,base,00961814,1,0.06658802985481233,,132,"```python
+import cadquery as cq
+
+# Create the cube
+cube = cq.Workplane('XY').box(0.75, 0.75, 0.375)
+
+# Create the square hole
+hole = cq.Workplane('XY').box(0.4644, 0.3669, 0.1875)
+hole.translate((0.375/2, 0.375/2, 0.375 - 0.1875))
+
+# Subtract the hole from the cube
+result = cube - hole
+```"
+20261210-it1,test,base,00721691,1,0.03602718122671725,,127,"```python
+import cadquery as cq
+
+# Create the cube with rounded edges and corners
+cube = cq.Workplane('XY').box(0.43, 0.47, 0.75).fillet(0.01)
+
+# Create the rectangular prism with a flat top and bottom and four vertical sides
+prism = cq.Workplane('XY').box(0.38, 0.42, 0.72).fillet(0.01)
+
+# Combine the two parts into a multi-compartment structure
+result = cube.union(prism)
+```"
+20261210-it1,test,base,00446108,0,0.0,AttributeError: 'Workplane' object has no attribute 'round',156,"```python
+import cadquery as cq
+
+# Create the first part (rectangular block with rounded edges and flat top/bottom)
+part1 = cq.Workplane('XY').rect(0.3049, 0.75).round(0.0508).translate((0, 0, 0.0508))
+
+# Create the second part (rectangular prism with rounded edges and slightly curved top surface)
+part2 = cq.Workplane('XY').rect(0.4677, 0.75).round(0.1016).translate((0, 0, 0.1016))
+
+# Combine the parts
+result = part1.union(part2)
+```"
+20261210-it1,test,base,00297376,1,3.5843851923370898e-09,,120,"```python
+import cadquery as cq
+
+# Create the first part: cylindrical rod with spherical tip
+rod = cq.Workplane('XY').box(25, 97, 75).sphere(12.5).translate((0, 0, 25))
+
+# Create the second part: small cylindrical protrusion
+protrusion = cq.Workplane('XY').box(10, 10, 25).translate((0, 0, 50))
+
+# Combine the parts
+result = rod.union(protrusion)
+```"
+20261210-it1,test,base,00769357,0,0.0,AttributeError: module 'cadquery' has no attribute 'cube',241,"```python
+import cadquery as cq
+
+# Create the first part (small cube)
+part1 = cq.cube(0.15, 0.15, 0.15, (0.15, 0.6, 0.3))
+
+# Create the second part (rectangular block)
+part2 = cq.box(0.15, 0.15, 0.3, (0.0, 0.6, 0.3))
+
+# Create the third part (larger cube with rounded edges)
+part3 = cq.cube(0.3, 0.3, 0.45, (0.0, 0.6, 0.0), radius=0.05)
+
+# Create the fourth part (larger cube with rounded edges)
+part4 = cq.cube(0.45, 0.45, 0.6, (0.3, 0.6, 0.0), radius=0.05)
+
+# Join all parts
+result = part1 + part2 + part3 + part4
+```"
+20261210-it1,test,base,00818127,0,0.0,AttributeError: 'Workplane' object has no attribute 'new',138,"```python
+import cadquery as cq
+
+# Create a new coordinate system with default settings
+cq.Workplane('XY').new()
+
+# Draw a square face for the first and second two-dimensional sketches
+square = cq.Workplane('XY').square(1, 1)
+
+# Create the second sketch and scale it down to 75%
+second_sketch = square.scale(0.75)
+
+# Transform the scaled sketch into a three-dimensional object
+cube = second_sketch.extrude(0.33, direction=cq.Vector(0, 0, 1))
+
+# The final model is stored in the variable 'result'
+result = cube
+```"
+20261210-it1,test,base,00892622,0,0.0,AttributeError: 'Workplane' object has no attribute 'round',97,"```python
+import cadquery as cq
+
+# Define the 2D sketch
+sketch = cq.Workplane('XY').rect(0.072, 0.011).extrude(0.714)
+
+# Create the part with rounded ends and curved shape
+part = sketch.round(0.011).extrude(0.714)
+
+# Store the result in the variable 'result'
+result = part
+```"
+20261210-it1,test,base,00092294,0,0.0,AttributeError: 'Sketch' object has no attribute 'extrude',195,"```python
+import cadquery as cq
+
+# Create a new coordinate system
+coord_system = cq.Workplane(""XY"").translate((0, 0, 0)).rotate(0, 0, 1)
+
+# Cylindrical ring
+cylindrical_ring = coord_system.sketch().circle(0.3).circle(0.1).extrude(0.3).close().workplane()
+
+# Cylinder with square hole
+cylinder_with_hole = coord_system.sketch().circle(0.3).circle(0.1).extrude(0.3).close().workplane()
+
+# Add rectangular cutout
+cutout = cylinder_with_hole.sketch().rect(0.1, 0.1).extrude(0.3).close().workplane()
+
+# Combine both parts into a single body
+result = cylindrical_ring.union(cylinder_with_hole).union(cutout)
+result.show()
+```"
+20261210-it1,test,base,00206291,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',121,"```python
+import cadquery as cq
+
+# Create a new coordinate system with default angles and no translation
+sketch = cq.Workplane(""XY"").boundedRect(0, 0, 0.5625, 0.75)
+
+# Scale the sketch to fit the desired dimensions (already set)
+# Transform the scaled sketch into a three-dimensional object by applying a rotation and translation, both set to zero
+# Extrude the sketch 0.375 units to create the solid body
+result = sketch.extrude(0.375)
+```"
+20261210-it1,test,base,00257289,0,0.0,AttributeError: module 'cadquery' has no attribute 'pi',458,"```python
+import cadquery as cq
+
+# Create the cube
+cube = cq.Workplane('XY').box(0.75, 0.5859375, 0.5953125)
+
+# Create the circular cutouts on the top face of the cube
+cutout_radius = 0.15
+cutout_count = 10
+cutout_angle = 2 * cq.pi / cutout_count
+
+for i in range(cutout_count):
+    # Calculate the position of the cutout
+    angle = i * cutout_angle
+    x = 0.375 + cutout_radius * cq.cos(angle)
+    y = 0.29296875 + cutout_radius * cq.sin(angle)
+    # Create a circular cutout
+    cutout = cq.Workplane('XY').circle(cutout_radius).extrude(0.5953125)
+    cube = cube.cut(cutout)
+
+# Create the rectangular prism
+rect_prism = cq.Workplane('XY').box(0.60105, 0.634224375, 0.5953125)
+
+# Create the cutout on the top face of the rectangular prism
+cutout_rect_radius = 0.1
+cutout_rect_count = 10
+cutout_rect_angle = 2 * cq.pi / cutout_rect_count
+
+for i in range(cutout_rect_count):
+    # Calculate the position of the cutout
+    angle = i * cutout_rect_angle
+    x = 0.300525 + cutout_rect_radius * cq.cos(angle)
+    y = 0.3171875 + cutout_rect_radius * cq.sin(angle)
+    # Create a circular cutout
+    cutout_rect = cq.Workplane('XY').circle(cutout_rect_radius).extrude(0.5953125)
+    rect_prism = rect_prism.cut(cutout_rect)
+
+# Combine the two parts
+result = cube.union(rect_prism)
+result.show()
+```"
+20261210-it1,test,base,00802368,0,0.0,TypeError: Workplane.rotate() missing 1 required positional argument: 'angleDegrees',318,"```python
+import cadquery as cq
+
+# Define the base dimensions
+length = 0.709
+width = 0.650
+height = 0.031
+
+# Create a base face
+base_face = cq.Workplane(""XY"").rect(length, width).extrude(height)
+
+# Create a coordinate system (for the sketch)
+coordinate_system = cq.Workplane(""XY"").rect(1, 1).rotate(cq.Vector(0, 0, 1), 90).translate(cq.Vector(0, 0, 0.031))
+
+# Create a sketch on the coordinate system
+sketch = coordinate_system.sketch()
+
+# Add arcs and circles to the sketch
+sketch.arc(center=cq.Point(0, 0), radius=0.015, start_angle=0, end_angle=2 * cq.pi, width=0.01)
+sketch.circle(center=cq.Point(0, 0), radius=0.005, width=0.01)
+
+# Scale the sketch down
+scaled_sketch = sketch.scale(0.5)
+
+# Transform the sketch (rotate and translate)
+transformed_sketch = scaled_sketch.rotate(cq.Vector(0, 0, 1), 45).translate(cq.Vector(0, 0, 0.015))
+
+# Extrude the sketch to create the solid base
+result = transformed_sketch.extrude(height=0.031)
+```"
+20261210-it1,test,lora,00739262,0,0.0,"SyntaxError: '(' was never closed (<string>, line 56)",1024,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.34375)
+    .lineTo(0.375, 0.343"
+20261210-it1,test,lora,00670180,0,0.0,"SyntaxError: '(' was never closed (<string>, line 38)",1024,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.3745, 0.3745)
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .close()
+    .moveTo(0.3745, 0.3745)
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .close()
+    .moveTo(0.3745, 0.3745)
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .close()
+    .moveTo(0.3745, 0.3745)
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .close()
+    .moveTo(0.3745, 0.3745)
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745, 0.3745), (0.3745, 0.3745))
+    .threePointArc((0.3745,"
+20261210-it1,test,lora,00650988,1,0.6690562953975042,,150,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.4375)
+    .lineTo(0, 0.4375)
+    .close()
+    .extrude(0.4375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.4375, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00865943,0,0.0,ValueError: sólido inválido,92,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.3745)
+    .moveTo(0.3745, 0)
+    .circle(0.0703)
+    .extrude(0.2441)
+)
+
+result = part_1
+"
+20261210-it1,test,lora,00494016,0,0.0,ValueError: sólido inválido,1024,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0175)
+    .moveTo(0.0175, 0)
+    .circle(0.0175)
+    .moveTo(0.0175, 0.0175)
+    .circle(0.0175)
+    .moveTo(0.0175, 0.0175)
+    .circle(0.0175)
+    .extrude(0.0175)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.017578, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3823, 0)
+    .lineTo(0.3823, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .moveTo(0.0176, 0.0176)
+    .circle(0.0176)
+    .extrude(0.0176)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.017579, 0.017579, 0))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0176, 0.0176)
+    .circle(0.0176)
+    .moveTo(0.0176, 0.0176)
+    .circle(0.0176)
+    .extrude(0.0176)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.017579, 0.017579, 0.017579))
+
+# Part 4: join
+part_4 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0176, 0.0176)
+    .circle(0.0176)
+    .moveTo(0.0176, 0.0176)
+    .circle(0.0176)
+    .extrude(0.0176)
+)
+part_4 = part_4.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.017579, 0.017579, 0.017579))
+
+# Part 5: join
+part_5 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0176, 0.0176)
+    .circle(0.0176)
+    .moveTo(0.0176, 0.0176)
+    .circle(0.0176)
+    .extrude(0.0176)
+)
+part_5 = part_5.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.017579, 0.017579, 0.017579))
+
+# Part 6: join
+part_6 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.01"
+20261210-it1,test,lora,00129658,1,0.06584072529060937,,113,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.3745)
+    .extrude(0.0859)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.085938, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00546750,0,0.0,ValueError: sólido inválido,146,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(12, 0)
+    .lineTo(12, 12)
+    .lineTo(0, 12)
+    .close()
+    .moveTo(6, 6)
+    .circle(6)
+    .extrude(75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 75, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00270779,1,0.668,,142,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00136609,1,0.0,,744,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.1765, 0)
+    .lineTo(0.1765, 0.4882)
+    .lineTo(0, 0.4882)
+    .close()
+    .extrude(0.0118)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.011765, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0529)
+    .extrude(0.1406)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.011765, 0.011765, 0))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0529)
+    .extrude(0.1765)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.011765, 0.011765, 0.011765))
+
+# Part 4: join
+part_4 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0714)
+    .moveTo(0.0714, 0)
+    .lineTo(0.0714, 0.0714)
+    .lineTo(0, 0.0714)
+    .close()
+    .extrude(0.0882)
+)
+part_4 = part_4.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.011765, 0.011765, 0.011765))
+
+# Part 5: join
+part_5 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0714)
+    .moveTo(0.0714, 0)
+    .lineTo(0.0714, 0.0714)
+    .lineTo(0, 0.0714)
+    .close()
+    .extrude(0.125)
+)
+part_5 = part_5.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.011765, 0.011765, 0.011765))
+
+result = part_1
+result = result.union(part_2)
+result = result.union(part_3)
+result = result.union(part_4)
+result = result.union(part_5)
+"
+20261210-it1,test,lora,00007528,0,0.0,ValueError: sólido inválido,105,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0536, 0.0536)
+    .circle(0.0529)
+    .moveTo(0.0536, 0.0536)
+    .circle(0.0529)
+    .extrude(0.75)
+)
+
+result = part_1
+"
+20261210-it1,test,lora,00083886,1,0.015860105734038225,,148,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.5)
+    .lineTo(0, 0.5)
+    .close()
+    .extrude(0.015625)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.015625, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00767980,0,0.0,ValueError: sólido inválido,587,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.375, 0.375)
+    .lineTo(0.375, 0.625)
+    .lineTo(0.625, 0.625)
+    .lineTo(0.625, 0.375)
+    .close()
+    .moveTo(0.375, 0.375)
+    .circle(0.035)
+    .moveTo(0.375, 0.375)
+    .lineTo(0.375, 0.625)
+    .lineTo(0.625, 0.625)
+    .lineTo(0.625, 0.375)
+    .close()
+    .extrude(0.0415)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.041503, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.375, 0.375)
+    .lineTo(0.375, 0.625)
+    .lineTo(0.625, 0.625)
+    .lineTo(0.625, 0.375)
+    .close()
+    .moveTo(0.375, 0.375)
+    .lineTo(0.375, 0.625)
+    .lineTo(0.625, 0.625)
+    .lineTo(0.625, 0.375)
+    .close()
+    .moveTo(0.375, 0.375)
+    .lineTo(0.375, 0.625)
+    .lineTo(0.625, 0.625)
+    .lineTo(0.625, 0.375)
+    .close()
+    .extrude(0.0117)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.011719, 0))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,test,lora,00536287,1,0.1535207966053065,,557,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.2111, 0)
+    .lineTo(0.2111, 0.1056)
+    .lineTo(0, 0.1056)
+    .close()
+    .extrude(0.375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.375, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3452, 0)
+    .lineTo(0.3452, 0.2732)
+    .lineTo(0, 0.2732)
+    .close()
+    .extrude(0.2441)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.2111, 0.375, 0))
+
+# Part 3: cut
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0215, 0.0215)
+    .circle(0.0205)
+    .extrude(0.2735)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.1562, 0.1562, 0.0312))
+
+# Part 4: cut
+part_4 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0215, 0.0215)
+    .circle(0.0205)
+    .extrude(0.2735)
+)
+part_4 = part_4.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.1562, 0.1562, 0.2735))
+
+result = part_1
+result = result.union(part_2)
+result = result.cut(part_3)
+result = result.cut(part_4)
+"
+20261210-it1,test,lora,00305939,1,0.5419032414901915,,194,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.42, 0)
+    .lineTo(0.42, 0.54)
+    .lineTo(0, 0.54)
+    .close()
+    .moveTo(0.01, 0.01)
+    .threePointArc((0.41, 0.01), (0.41, 0.53))
+    .close()
+    .extrude(0.09)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.09375, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00047996,1,0.18784614086452758,,499,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.09375, 0)
+    .lineTo(0.09375, 0.28125)
+    .lineTo(0, 0.28125)
+    .close()
+    .extrude(0.5625)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.5625, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.4375, 0)
+    .lineTo(0.4375, 0.28125)
+    .lineTo(0.21875, 0.28125)
+    .lineTo(0.21875, 0)
+    .close()
+    .extrude(0.5)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.09375, 0.5625, 0))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.21875, 0)
+    .lineTo(0.21875, 0.28125)
+    .lineTo(0.4375, 0.28125)
+    .lineTo(0.4375, 0)
+    .close()
+    .extrude(0.09375)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.09375, 0.5625, 0.5625))
+
+result = part_1
+result = result.union(part_2)
+result = result.union(part_3)
+"
+20261210-it1,test,lora,00227367,1,0.8180641335479317,,138,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3, 0)
+    .lineTo(0.3, 0.45)
+    .lineTo(0, 0.45)
+    .close()
+    .extrude(0.5)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.5, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00490671,1,0.04086632135984202,,113,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.1562)
+    .extrude(0.7031)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.703125, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00440003,1,0.8701633155781626,,101,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.64)
+    .lineTo(0, 0.64)
+    .close()
+    .extrude(0.0068)
+)
+
+result = part_1
+"
+20261210-it1,test,lora,00839101,1,0.2987530820508135,,192,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.4125, 0)
+    .lineTo(0.4125, 0.2647)
+    .lineTo(0.2647, 0.2647)
+    .lineTo(0.2647, 0.4125)
+    .lineTo(0, 0.4125)
+    .close()
+    .extrude(0.375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.375, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00780112,1,0.04830131452870166,,150,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0588, 0)
+    .lineTo(0.0588, 0.0625)
+    .lineTo(0, 0.0625)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00509010,1,0.0008167853039020134,,113,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.1029)
+    .extrude(0.2068)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.206842, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00378692,1,0.0,,313,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.46875, 0)
+    .lineTo(0.46875, 0.46875)
+    .lineTo(0, 0.46875)
+    .close()
+    .extrude(0.109375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.109375, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.4375, 0)
+    .lineTo(0.4375, 0.4375)
+    .lineTo(0, 0.4375)
+    .close()
+    .extrude(0.03125)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.03125, 0))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,test,lora,00684487,1,0.489543929819991,,286,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.27)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.2705, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.4, 0)
+    .lineTo(0.4, 0.4)
+    .lineTo(0, 0.4)
+    .close()
+    .extrude(0.2344)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.2705, 0.2705, 0))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,test,lora,00051216,1,0.13558894428133467,,245,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.65)
+    .lineTo(0, 0.65)
+    .close()
+    .extrude(0.1875)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.1875, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.2265)
+    .extrude(0.1875)
+)
+part_2 = part_2.translate((0.015625, 0.015625, 0.015625))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,test,lora,00103537,1,0.024691805024427093,,150,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0703, 0)
+    .lineTo(0.0703, 0.0375)
+    .lineTo(0, 0.0375)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00485129,1,0.8331163044729284,,146,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.27)
+    .lineTo(0, 0.27)
+    .close()
+    .extrude(0.05)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.052632, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00513250,1,0.7336627568209415,,252,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.375, 0.375)
+    .circle(0.375)
+    .extrude(0.410156)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.41015625, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.148438, 0.148438)
+    .circle(0.148438)
+    .extrude(0.410156)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.41015625, 0))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,test,lora,00418887,1,0.5714285714285712,,138,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.5)
+    .lineTo(0, 0.5)
+    .close()
+    .extrude(0.5)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.5, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00515907,1,0.031462075475600614,,152,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.375)
+    .lineTo(0, 0.375)
+    .close()
+    .extrude(0.022466)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.022466, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00045136,1,0.0017754591686262031,,152,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.7412, 0)
+    .lineTo(0.7412, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.0547)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.054688, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00660940,1,0.10419734144310026,,74,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0625, 0.0625)
+    .circle(0.0554)
+    .extrude(0.75)
+)
+
+result = part_1
+"
+20261210-it1,test,lora,00236759,1,0.9356871062316762,,148,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0375, 0)
+    .lineTo(0.0375, 0.004)
+    .lineTo(0, 0.004)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00281542,1,0.0,,150,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.454)
+    .lineTo(0, 0.454)
+    .close()
+    .extrude(0.0781)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.078125, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00270871,1,0.7732741422222223,,140,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.5)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.5, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00948128,1,0.01850400517104235,,107,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0745)
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00784614,1,0.20461634008281981,,150,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0703, 0)
+    .lineTo(0.0703, 0.0703)
+    .lineTo(0, 0.0703)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00612564,1,0.014883864315076004,,474,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.4167, 0)
+    .lineTo(0.4167, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.0208)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.020833, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0211, 0.0211)
+    .lineTo(0.0629, 0.0211)
+    .lineTo(0.0629, 0.0529)
+    .lineTo(0.0211, 0.0529)
+    .close()
+    .extrude(0.0021)
+)
+part_2 = part_2.translate((0.21875, 0.015625, 0.020833))
+
+# Part 3: cut
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0397, 0.0224)
+    .lineTo(0.0714, 0.0224)
+    .lineTo(0.0714, 0.0541)
+    .lineTo(0.0397, 0.0541)
+    .close()
+    .extrude(0.0021)
+)
+part_3 = part_3.translate((0.21875, 0.015625, 0.020833))
+
+result = part_1
+result = result.cut(part_2)
+result = result.cut(part_3)
+"
+20261210-it1,test,lora,00597133,1,0.5867891037786841,,283,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3, 0)
+    .lineTo(0.3, 0.3)
+    .lineTo(0, 0.3)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.45, 0)
+    .lineTo(0.45, 0.45)
+    .lineTo(0, 0.45)
+    .close()
+    .extrude(0.3)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.125, 0.125, 0.125))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,test,lora,00471387,0,0.0,ValueError: sólido inválido,354,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.255, 0)
+    .lineTo(0.255, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .moveTo(0.0781, 0.0781)
+    .circle(0.0765)
+    .moveTo(0.1719, 0.0781)
+    .circle(0.0765)
+    .extrude(0.12)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.12, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0375, 0)
+    .lineTo(0.0375, 0.0375)
+    .lineTo(0, 0.0375)
+    .close()
+    .extrude(0.12)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.12, 0.12, 0))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,test,lora,00961814,0,0.0,StdFail_NotDone: BRep_API: command not done,335,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.375, 0.375)
+    .lineTo(0.375, 0.375)
+    .lineTo(0.375, 0.375)
+    .lineTo(0.375, 0.375)
+    .close()
+    .extrude(0.375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.375, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.234375, 0.234375)
+    .lineTo(0.234375, 0.234375)
+    .lineTo(0.234375, 0.234375)
+    .lineTo(0.234375, 0.234375)
+    .close()
+    .extrude(0.375)
+)
+part_2 = part_2.translate((0.3125, 0.3125, 0.3125))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,test,lora,00721691,1,0.1218369420975098,,292,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.43, 0)
+    .lineTo(0.43, 0.47)
+    .lineTo(0, 0.47)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.38, 0)
+    .lineTo(0.38, 0.42)
+    .lineTo(0, 0.42)
+    .close()
+    .extrude(0.72)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.4375, 0.4375, 0.03125))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,test,lora,00446108,1,0.16021756297294495,,306,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3048, 0)
+    .lineTo(0.3048, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.0508)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.050833, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.4688, 0)
+    .lineTo(0.4688, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.1016)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.050833, 0.050833, 0))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,test,lora,00297376,1,3.615417496643709e-09,,259,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0, 97.5)
+    .lineTo(25, 97.5)
+    .lineTo(25, 0)
+    .close()
+    .extrude(75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 75, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0, 10)
+    .lineTo(10, 10)
+    .lineTo(10, 0)
+    .close()
+    .extrude(25)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 75, 0))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,test,lora,00769357,0,0.0,StdFail_NotDone: BRep_API: command not done,954,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .close()
+    .extrude(0.15)
+)
+part_1 = part_1.translate((0.15, 0.6, 0.3))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .close()
+    .extrude(0.15)
+)
+part_2 = part_2.translate((0.0, 0.6, 0.3))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .close()
+    .extrude(0.375)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.375, 0))
+
+# Part 4: join
+part_4 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .lineTo(0.0781, 0.0781)
+    .close()
+    .extrude(0.625)
+)
+part_4 = part_4.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.375, 0.375, 0))
+
+resul"
+20261210-it1,test,lora,00818127,1,0.37274849457323633,,150,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.5938)
+    .lineTo(0, 0.5938)
+    .close()
+    .extrude(0.3125)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.3125, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00892622,1,0.0,,161,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0.0078)
+    .lineTo(0.0078, 0)
+    .lineTo(0.0078, 0.0078)
+    .lineTo(0, 0.0078)
+    .close()
+    .extrude(0.0117)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.011765, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00092294,0,0.0,ValueError: sólido inválido,291,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.3745)
+    .moveTo(0.3745, 0)
+    .circle(0.3745)
+    .extrude(0.3125)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.3125, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3745, 0)
+    .lineTo(0.3745, 0.3745)
+    .lineTo(0, 0.3745)
+    .close()
+    .extrude(0.3125)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.3125, 0.3125, 0))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,test,lora,00206291,1,0.33305667536163147,,148,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.5625, 0)
+    .lineTo(0.5625, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.375, 0))
+
+result = part_1
+"
+20261210-it1,test,lora,00257289,1,0.4678482850325089,,307,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.585938)
+    .lineTo(0, 0.585938)
+    .close()
+    .extrude(0.59375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.59375, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.601562, 0)
+    .lineTo(0.601562, 0.634219)
+    .lineTo(0, 0.634219)
+    .close()
+    .extrude(0.59375)
+)
+part_2 = part_2.translate((0.000000, 0.000000, 0.593750))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,test,lora,00802368,0,0.0,"SyntaxError: '(' was never closed (<string>, line 62)",1024,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0.0312)
+    .threePointArc((0.0312, 0), (0.0312, 0.0312))
+    .threePointArc((0.0312, 0.0312), (0.0312, 0.6502))
+    .threePointArc((0.0312, 0.6502), (0.6502, 0.6502))
+    .threePointArc((0.6502, 0.6502), (0.6502, 0.0312))
+    .threePointArc((0.6502, 0.0312), (0.7094, 0.0312))
+    .threePointArc((0.7094, 0.0312), (0.7094, 0.6502))
+    .close()
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0312)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo(0.0312, 0.0312)
+    .circle(0.0078)
+    .moveTo("
+20261210-it1,val,lora,00842624,1,0.003106916076457036,,107,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0125)
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00763958,1,0.0016756215215200743,,186,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.2461, 0)
+    .lineTo(0.2461, 0.2461)
+    .lineTo(0, 0.2461)
+    .close()
+    .extrude(0.0294)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).rotate((0, 0, 0), (0, 0, 1), 90).translate((0.029412, 0.029412, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00593025,1,0.9938556067588328,,152,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.3906)
+    .lineTo(0, 0.3906)
+    .close()
+    .extrude(0.0859)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.085938, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00562476,1,0.08155857860896996,,101,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.41)
+    .lineTo(0, 0.41)
+    .close()
+    .extrude(0.1176)
+)
+
+result = part_1
+"
+20261210-it1,val,lora,00503684,1,0.015992254356461892,,138,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.5, 0)
+    .lineTo(0.5, 0.5)
+    .lineTo(0, 0.5)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00222413,0,0.0,ValueError: sólido inválido,214,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.1875)
+    .lineTo(0, 0.1875)
+    .close()
+    .moveTo(0.0359, 0.0359)
+    .circle(0.0359)
+    .moveTo(0.7141, 0.0359)
+    .circle(0.0359)
+    .extrude(0.0117)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.011719, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00650792,1,0.020826975892584712,,99,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.63)
+    .lineTo(0, 0.63)
+    .close()
+    .extrude(0.03)
+)
+
+result = part_1
+"
+20261210-it1,val,lora,00051433,1,0.0024585197938349437,,478,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.028125)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.028125, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.140625, 0.140625)
+    .circle(0.125)
+    .extrude(0.328125)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.028125, 0.028125, 0.028125))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0625, 0.0625)
+    .lineTo(0.0625, 0.46875)
+    .lineTo(0.13125, 0.46875)
+    .lineTo(0.13125, 0.0625)
+    .close()
+    .extrude(0.328125)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.028125, 0.028125, 0.328125))
+
+result = part_1
+result = result.union(part_2)
+result = result.union(part_3)
+"
+20261210-it1,val,lora,00236238,1,0.08035483220644304,,270,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.3744)
+    .extrude(0.2109)
+)
+part_1 = part_1.union(
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.3744)
+    .extrude(0.2109)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.210938, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.1875)
+    .extrude(0.75)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.375, 0.375, 0))
+
+result = part_1
+result = result.cut(part_2)
+"
+20261210-it1,val,lora,00574139,1,0.8694305456278291,,152,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.0205)
+    .lineTo(0, 0.0205)
+    .close()
+    .extrude(0.0205)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.020508, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00575132,1,0.03319896350484871,,112,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.375)
+    .extrude(0.1675)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.167188, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00639022,1,0.0,,176,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.1754, 0)
+    .lineTo(0.1754, 0.1754)
+    .lineTo(0.0003, 0.1754)
+    .lineTo(0, 0.0003)
+    .close()
+    .extrude(0.2344)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.234375, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00237049,1,0.09982373019590036,,105,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.22)
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00851579,1,0.3333333333333333,,144,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.375, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00337290,1,0.004656670607517667,,554,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0625, 0)
+    .lineTo(0.125, 0.0625)
+    .lineTo(0.1875, 0.0625)
+    .lineTo(0.25, 0)
+    .lineTo(0.3125, 0)
+    .lineTo(0.375, 0.0625)
+    .lineTo(0.4375, 0.0625)
+    .lineTo(0.5, 0)
+    .lineTo(0.5625, 0)
+    .lineTo(0.625, 0.0625)
+    .lineTo(0.6875, 0.0625)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.0625)
+    .lineTo(0.75, 0.125)
+    .lineTo(0.6875, 0.125)
+    .lineTo(0.625, 0.125)
+    .lineTo(0.5625, 0.125)
+    .lineTo(0.5, 0.125)
+    .lineTo(0.4375, 0.125)
+    .lineTo(0.375, 0.125)
+    .lineTo(0.3125, 0.125)
+    .lineTo(0.25, 0.125)
+    .lineTo(0.1875, 0.125)
+    .lineTo(0.125, 0.125)
+    .lineTo(0.0625, 0.125)
+    .lineTo(0, 0.125)
+    .close()
+    .extrude(0.0625)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.0625, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00888062,1,0.012146877851396398,,288,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .moveTo(0.375, 0.375)
+    .lineTo(0.375, 0.625)
+    .lineTo(0.625, 0.625)
+    .lineTo(0.625, 0.375)
+    .close()
+    .moveTo(0.0625, 0.0625)
+    .circle(0.039062)
+    .moveTo(0.0625, 0.6875)
+    .circle(0.039062)
+    .extrude(0.046875)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00639627,1,0.016447435640390792,,317,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.2353, 0)
+    .lineTo(0.2353, 0.2353)
+    .lineTo(0, 0.2353)
+    .close()
+    .extrude(0.3789)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.378906, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.2686, 0)
+    .lineTo(0.2686, 0.1882)
+    .lineTo(0, 0.1882)
+    .close()
+    .extrude(0.0625)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.0625, 0.0625, 0.378906))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,val,lora,00432980,1,0.9293042168674697,,104,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.5312)
+    .lineTo(0, 0.5312)
+    .close()
+    .extrude(0.125)
+)
+
+result = part_1
+"
+20261210-it1,val,lora,00353667,0,0.0,ValueError: sólido inválido,304,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.96, 0)
+    .lineTo(0.96, 0.56)
+    .lineTo(0.56, 0.56)
+    .lineTo(0.56, 0)
+    .lineTo(0, 0)
+    .close()
+    .moveTo(0.48, 0.48)
+    .lineTo(0.96, 0.48)
+    .lineTo(0.96, 0.56)
+    .lineTo(0.48, 0.56)
+    .close()
+    .moveTo(0.48, 0.48)
+    .lineTo(0.96, 0.48)
+    .lineTo(0.96, 0.56)
+    .lineTo(0.48, 0.56)
+    .close()
+    .extrude(0.32)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.32, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00734865,1,0.06961404759782507,,146,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.6, 0)
+    .lineTo(0.6, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.0781)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.078125, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00048779,1,0.9994574064026045,,152,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.5526)
+    .lineTo(0, 0.5526)
+    .close()
+    .extrude(0.0859)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.085938, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00906656,1,0.17035769484297128,,548,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.40625, 0)
+    .lineTo(0.40625, 0.09375)
+    .lineTo(0.09375, 0.09375)
+    .lineTo(0.09375, 0.3125)
+    .lineTo(0, 0.3125)
+    .close()
+    .extrude(0.3125)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.3125, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.25, 0)
+    .lineTo(0.25, 0.140625)
+    .lineTo(0, 0.140625)
+    .close()
+    .extrude(0.125)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.125, 0.125, 0.125))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.140625, 0)
+    .lineTo(0.140625, 0.265625)
+    .lineTo(0, 0.265625)
+    .close()
+    .extrude(0.0625)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).rotate((0, 0, 0), (0, 0, 1), -145.9381).translate((0.125, 0.125, 0.125))
+
+result = part_1
+result = result.union(part_2)
+result = result.union(part_3)
+"
+20261210-it1,val,lora,00992139,1,0.0,,671,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0921, 0)
+    .lineTo(0.0921, 0.0382)
+    .lineTo(0, 0.0382)
+    .close()
+    .extrude(0.0288)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.028823, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0012, 0.0012)
+    .circle(0.0012)
+    .extrude(0.72)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.028823, 0.028823, 0))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0062, 0.0062)
+    .circle(0.0062)
+    .extrude(0.0024)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.028823, 0.028823, 0.028823))
+
+# Part 4: cut
+part_4 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0006, 0.0006)
+    .circle(0.0006)
+    .extrude(0.12)
+)
+part_4 = part_4.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.028823, 0.028823, 0.028823))
+
+# Part 5: join
+part_5 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0012, 0.0012)
+    .circle(0.0012)
+    .extrude(0.48)
+)
+part_5 = part_5.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.028823, 0.028823, 0.028823))
+
+result = part_1
+result = result.union(part_2)
+result = result.union(part_3)
+result = result.cut(part_4)
+result = result.union(part_5)
+"
+20261210-it1,val,lora,00313306,1,0.07665737468740122,,170,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.6428, 0)
+    .lineTo(0.6428, 0.2143)
+    .lineTo(0.75, 0.2143)
+    .lineTo(0.75, 0)
+    .close()
+    .extrude(0.2143)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.2143, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00160418,1,0.037769326082189005,,154,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.1875)
+    .lineTo(0, 0.1875)
+    .close()
+    .extrude(0.054688)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.054688, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00400522,0,0.0,"SyntaxError: '(' was never closed (<string>, line 81)",1024,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.2882)
+    .lineTo(0, 0.2882)
+    .close()
+    .extrude(0.0156)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.015625, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.1235, 0.0988)
+    .lineTo(0.1235, 0.0988)
+    .lineTo(0.1235, 0.0988)
+    .lineTo(0.1235, 0.0988)
+    .close()
+    .extrude(0.0156)
+)
+part_2 = part_2.union(
+    cq.Workplane(""XY"")
+    .moveTo(0.1235, 0.0988)
+    .lineTo(0.5412, 0.0988)
+    .lineTo(0.5412, 0.0988)
+    .lineTo(0.5412, 0.0988)
+    .close()
+    .extrude(0.0156)
+)
+part_2 = part_2.union(
+    cq.Workplane(""XY"")
+    .moveTo(0.1235, 0.0988)
+    .lineTo(0.4692, 0.0988)
+    .lineTo(0.4692, 0.0988)
+    .lineTo(0.4692, 0.0988)
+    .close()
+    .extrude(0.0156)
+)
+part_2 = part_2.union(
+    cq.Workplane(""XY"")
+    .moveTo(0.0244, 0.0412)
+    .lineTo(0.0244, 0.0412)
+    .lineTo(0.0244, 0.0412)
+    .lineTo(0.0244, 0.0412)
+    .close()
+    .extrude(0.0156)
+)
+part_2 = part_2.union(
+    cq.Workplane(""XY"")
+    .moveTo(0.0244, 0.0512)
+    .lineTo(0.0244, 0.0512)
+    .lineTo(0.0244, 0.0512)
+    .lineTo(0.0244, 0.0512)
+    .close()
+    .extrude(0.0156)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.015625, 0.015625, 0))
+
+# Part 3: cut
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.0244, 0.0244)
+    .lineTo(0.0244, 0.0244)
+    .lineTo(0.0244, 0.0244)
+    .lineTo(0.0244, 0.0244)
+    .close"
+20261210-it1,val,lora,00110388,1,0.6622621916735324,,310,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.0667, 0)
+    .lineTo(0.0667, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.4102)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.410156, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.7473, 0)
+    .lineTo(0.7473, 0.7473)
+    .lineTo(0, 0.7473)
+    .close()
+    .extrude(0.0195)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.009766, 0.410156, 0))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,val,lora,00465905,1,0.33772847225935526,,145,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.6)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.628906, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00450662,1,0.0014162150995691268,,478,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.4375, 0)
+    .lineTo(0.4375, 0.03125)
+    .lineTo(0, 0.03125)
+    .close()
+    .extrude(0.03125)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.03125, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.325, 0)
+    .lineTo(0.325, 0.46875)
+    .lineTo(0, 0.46875)
+    .close()
+    .extrude(0.46875)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.03125, 0.03125, 0))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.325, 0)
+    .lineTo(0.325, 0.21875)
+    .lineTo(0, 0.21875)
+    .close()
+    .extrude(0.21875)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.03125, 0.03125, 0.03125))
+
+result = part_1
+result = result.union(part_2)
+result = result.union(part_3)
+"
+20261210-it1,val,lora,00556621,1,0.0,,212,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(750, 0)
+    .lineTo(750, 337.5)
+    .lineTo(0, 337.5)
+    .close()
+    .extrude(22.5)
+)
+part_1 = part_1.union(
+    cq.Workplane(""XY"")
+    .moveTo(0, 168.75)
+    .lineTo(750, 168.75)
+    .lineTo(750, 337.5)
+    .lineTo(0, 337.5)
+    .close()
+    .extrude(22.5)
+)
+part_1 = part_1.translate((0, 0, 22.5))
+
+result = part_1
+"
+20261210-it1,val,lora,00523885,0,0.0,"SyntaxError: '(' was never closed (<string>, line 56)",1024,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.2353)
+    .lineTo(0.5118, 0.235"
+20261210-it1,val,lora,00300800,1,0.9930092151255164,,150,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.3125)
+    .lineTo(0, 0.3125)
+    .close()
+    .extrude(0.0625)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.0625, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00783261,1,0.2392960219666774,,97,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0.3906)
+    .circle(0.3784)
+    .moveTo(0.3906, 0)
+    .circle(0.3784)
+    .extrude(0.4688)
+)
+
+result = part_1
+"
+20261210-it1,val,lora,00643543,1,0.0,,305,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.1667, 0)
+    .lineTo(0.1667, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.0625)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.0625, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.5, 0)
+    .lineTo(0.6667, 0)
+    .lineTo(0.6667, 0.1667)
+    .lineTo(0.5, 0.1667)
+    .close()
+    .extrude(0.5)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.0625, 0.0625, 0))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,val,lora,00972298,0,0.0,ValueError: sólido inválido,92,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.3711)
+    .moveTo(0.3711, 0)
+    .circle(0.0781)
+    .extrude(0.6816)
+)
+
+result = part_1
+"
+20261210-it1,val,lora,00492890,0,0.0,ValueError: el código no define `result`,1024,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3839, 0)
+    .lineTo(0.3839, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .extrude(0.0176)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.017647, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3839, 0)
+    .lineTo(0.3839, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .extrude(0.017647)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.017647, 0.017647, 0))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3839, 0)
+    .lineTo(0.3839, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .extrude(0.017647)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.017647, 0.017647, 0))
+
+# Part 4: join
+part_4 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.3839, 0)
+    .lineTo(0.3839, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .moveTo(0.0156, 0.0156)
+    .circle(0.0078)
+    .extrude(0.017647)
+)
+part_4 = part_4.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.017647, 0.017647, 0))
+
+# Part 5: join
+part_5 = (
+    cq.Workplane(""XY"")
+    .moveTo(0,"
+20261210-it1,val,lora,00262341,1,0.2848348353221646,,142,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.48, 0)
+    .lineTo(0.48, 0.36)
+    .lineTo(0, 0.36)
+    .close()
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.75, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00405688,1,0.0,,328,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.1812, 0)
+    .lineTo(0.1812, 0.5412)
+    .lineTo(0, 0.5412)
+    .close()
+    .extrude(0.0026)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.002939, 0.002939, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.2598, 0)
+    .lineTo(0.2598, 0.1602)
+    .lineTo(0, 0.1602)
+    .close()
+    .extrude(0.0026)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.002939, 0.002939, 0.002939))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,val,lora,00145746,1,0.9439999999999998,,144,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.0125)
+    .lineTo(0, 0.0125)
+    .close()
+    .extrude(0.5)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.5, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00352846,1,0.0105092966855295,,148,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.45, 0)
+    .lineTo(0.45, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.0156)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.015625, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00096337,0,0.0,ValueError: sólido inválido,220,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.7498, 0)
+    .lineTo(0.7498, 0.4504)
+    .lineTo(0, 0.4504)
+    .close()
+    .moveTo(0.3744, 0.2252)
+    .threePointArc((0.7498, 0.2252), (0.7498, 0.4504))
+    .close()
+    .extrude(0.039062)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.0390625, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00395665,1,0.9731620903398235,,118,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0.375, 0.375)
+    .circle(0.375)
+    .extrude(0.1875)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.1875, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00125058,1,0.0885351854717048,,456,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.375)
+    .lineTo(0, 0.375)
+    .close()
+    .extrude(0.0625)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.0625, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.5, 0)
+    .lineTo(0.5, 0.375)
+    .lineTo(0, 0.375)
+    .close()
+    .extrude(0.03125)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.03125, 0.03125, 0.0625))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.5, 0)
+    .lineTo(0.5, 0.375)
+    .lineTo(0, 0.375)
+    .close()
+    .extrude(0.15625)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.03125, 0.03125, 0.0625))
+
+result = part_1
+result = result.cut(part_2)
+result = result.union(part_3)
+"
+20261210-it1,val,lora,00833021,1,0.9893333333333335,,142,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.15)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.15, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00983820,1,0.9950248756218906,,148,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.24)
+    .lineTo(0, 0.24)
+    .close()
+    .extrude(0.0156)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.015625, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00559256,1,0.11978585032181413,,403,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.6, 0)
+    .lineTo(0.6, 0.75)
+    .lineTo(0, 0.75)
+    .close()
+    .extrude(0.3)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.3, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.03, 0)
+    .lineTo(0.03, 0.2062)
+    .lineTo(0, 0.2062)
+    .close()
+    .extrude(0.3)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.0312, 0.0312, 0.0312))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .circle(0.0744)
+    .extrude(0.6)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.0312, 0.0312, 0.0312))
+
+result = part_1
+result = result.cut(part_2)
+result = result.union(part_3)
+"
+20261210-it1,val,lora,00041550,1,0.3499322655228134,,363,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.54)
+    .lineTo(0.375, 0.54)
+    .threePointArc((0.375, 0.0625), (0, 0))
+    .close()
+    .extrude(0.3359)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.335938, 0))
+
+# Part 2: join
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.5412, 0)
+    .lineTo(0.5412, 0.3359)
+    .lineTo(0, 0.3359)
+    .threePointArc((0.0625, 0.0625), (0, 0))
+    .close()
+    .extrude(0.3359)
+)
+part_2 = part_2.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.335938, 0.335938, 0))
+
+result = part_1
+result = result.union(part_2)
+"
+20261210-it1,val,lora,00605872,1,0.7236270905142215,,415,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.25)
+    .lineTo(0, 0.25)
+    .close()
+    .extrude(0.375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.375, 0))
+
+# Part 2: cut
+part_2 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.108, 0)
+    .lineTo(0.108, 0.252)
+    .lineTo(0, 0.252)
+    .close()
+    .extrude(0.625)
+)
+part_2 = part_2.translate((0.75, 0.125, 0))
+
+# Part 3: join
+part_3 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.12, 0)
+    .lineTo(0.12, 0.252)
+    .lineTo(0, 0.252)
+    .close()
+    .extrude(0.625)
+)
+part_3 = part_3.rotate((0, 0, 0), (1, 0, 0), 90).translate((0.75, 0.125, 0.375))
+
+result = part_1
+result = result.cut(part_2)
+result = result.union(part_3)
+"
+20261210-it1,val,lora,00367084,1,0.9597318627660847,,146,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.75, 0)
+    .lineTo(0.75, 0.72)
+    .lineTo(0, 0.72)
+    .close()
+    .extrude(0.4375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.4375, 0))
+
+result = part_1
+"
+20261210-it1,val,lora,00273212,0,0.0,StdFail_NotDone: BRep_API: command not done,270,"import cadquery as cq
+
+# Part 1: new
+part_1 = (
+    cq.Workplane(""XY"")
+    .moveTo(0, 0)
+    .lineTo(0.7294, 0)
+    .threePointArc((0.3676, 0.3676), (0.7294, 0.7059))
+    .lineTo(0.7294, 0.7059)
+    .threePointArc((0.3676, 0.7059), (0, 0.7059))
+    .close()
+    .moveTo(0.3676, 0.3676)
+    .circle(0.3676)
+    .moveTo(0.3676, 0.7059)
+    .circle(0.3676)
+    .extrude(0.0625)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.0625, 0))
+
+result = part_1
+"
+20261210-smoke,test,base,00739262,0,0.0,"ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",313,"```python
+import cadquery as cq
+
+# Set up coordinate system with Euler angles (0°, 90°, 0°) and translation vector (0, 0, 0.1)
+# This creates a coordinate system where the x-axis is along the length, y-axis is width, and z-axis is height
+# The translation vector is (0, 0, 0.1) to move the sketch slightly in the z-direction
+
+# Create a 2D sketch of the first face
+sketch = cq.Workplane(""XYZ"").box(0.75, 0.346875, 0.28125).extrude(0)
+
+# Scale the sketch to fit the desired dimensions (already set as 0.75, 0.346875, 0.28125)
+# No scaling needed here
+
+# Transform the sketch into 3D by rotating and translating
+# Rotate the sketch around the z-axis by 90° (to align with the coordinate system)
+# Translate the sketch to the origin (0, 0, 0.1)
+
+# Extrude the sketch to create the solid body
+result = sketch.rotate(cq.Vector(0, 0, 1), cq.Angle(90)).translate(cq.Vector(0, 0, 0.1)).extrude(0)
+
+# The final solid is stored in the variable 'result'
+result
+```"
+20261210-smoke,test,base,00670180,0,0.0,"SyntaxError: invalid syntax (<string>, line 1)",1024,"```python
+import cadquery as cq
+
+# Create the base faces
+face1 = cq.Workplane('XY').pushFace().add(cq.Workplane().add(cq.Circle(0.35).extrude(0.15)).add(cq.Circle(0.25).extrude(0.15)).add(cq.Circle(0.15).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.05).e"
+20261210-smoke,test,base,00650988,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',128,"```python
+import cadquery as cq
+
+# Define the base dimensions
+length = 0.75
+width = 0.4375
+height = 0.4375
+
+# Create the rectangular base
+base = cq.Workplane('XY').rectangular(length, width, height)
+
+# Create the curved surface (a half-cylinder for symmetry)
+curved_surface = cq.Workplane('XY').circle(radius=height / 2).extrude(height)
+
+# Combine the base and curved surface
+result = base.union(curved_surface)
+
+# Display the result (optional)
+result.show()
+```"
+20261210-smoke,test,base,00865943,0,0.0,TypeError: 'float' object is not subscriptable,51,"```python
+import cadquery as cq
+
+# Set up a coordinate system
+cq.Workplane('XY').rect(0, 0, 0.75, 0.24).extrude(0.24)
+```"
+20261210-smoke,test,base,00494016,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatShaded',541,"```python
+import cadquery as cq
+
+# Create the L-shaped bracket
+result = cq.Workplane('XY').flatShaded()
+
+# Add the first face with two concentric circles
+result = result.add(cq.Circle(0.1).center(0, 0).radius(0.1).extrude(0.017))
+result = result.add(cq.Circle(0.05).center(0, 0).radius(0.05).extrude(0.017))
+
+# Add the second face with lines and arcs
+result = result.add(cq.Line(0, 0).to(0.384, 0).extrude(0.017))
+result = result.add(cq.Arc(0.384, 0, 0.1, 0.05).extrude(0.017))
+
+# Add the third face with a larger arc and a smaller inner circle
+result = result.add(cq.Arc(0.384, 0, 0.15, 0.05).extrude(0.017))
+result = result.add(cq.Circle(0.075).center(0, 0).radius(0.075).extrude(0.017))
+
+# Add the fourth face with two concentric circles
+result = result.add(cq.Circle(0.1).center(0, 0).radius(0.1).extrude(0.017))
+result = result.add(cq.Circle(0.05).center(0, 0).radius(0.05).extrude(0.017))
+
+# Add the fifth face with a small circle and an arc
+result = result.add(cq.Circle(0.03).center(0, 0).radius(0.03).extrude(0.017))
+result = result.add(cq.Arc(0.03, 0, 0.015, 0.005).extrude(0.017))
+
+# Add the sixth face with two concentric circles
+result = result.add(cq.Circle(0.1).center(0, 0).radius(0.1).extrude(0.017))
+result = result.add(cq.Circle(0.05).center(0, 0).radius(0.05).extrude(0.017))
+
+# Final result
+result
+```"
+20261210-smoke,test,base,00129658,0,0.0,AttributeError: module 'cadquery' has no attribute 'Circle',224,"```python
+import cadquery as cq
+
+# Create a 2D circle
+circle = cq.Circle(1.0).center(cq.Vector(0, 0, 0)).radius(0.5)
+
+# Scale the circle down
+scaled_circle = circle.scale(cq.Vector(0, 0, 0), 0.75)
+
+# Create a 3D sketch from the scaled circle
+sketch = scaled_circle.sketch()
+
+# Apply necessary rotations and translations (example: rotate 90 degrees around Z-axis)
+sketch.rotate(cq.Vector(0, 0, 1), 90)
+
+# Extrude the sketch in both positive and negative Z directions
+extruded_top = sketch.extrude(cq.Vector(0, 0, 1), 0.0896)
+extruded_bottom = sketch.extrude(cq.Vector(0, 0, -1), 0.0896)
+
+# Combine the extruded parts to form the cylinder
+result = extruded_top.union(extruded_bottom)
+```"
+20261210-smoke,test,base,00546750,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',205,"```python
+import cadquery as cq
+
+# Create a new coordinate system
+coord_system = cq.CoordSys()
+
+# Create a new face on the coordinate system
+face = coord_system.face()
+
+# Draw a two-dimensional sketch on the face
+sketch = face.sketch()
+
+# Draw a circle in the sketch
+sketch.circle(center=(0, 0), radius=10)
+
+# Scale the sketch to the desired size (e.g., diameter 24 mm)
+sketch.scale(factor=24 / 10)  # 24 mm diameter
+
+# Transform the sketch into a three-dimensional shape by rotating and translating
+shape = sketch.transform(cq.Transform.rotation(90, (0, 0, 1)) * cq.Transform.translation((0, 0, 75)))
+
+# Extrude the sketch along the normal direction (z-axis)
+result = shape.extrude(normal=(0, 0, 1), depth=75)
+
+result
+```"
+20261210-smoke,test,base,00270779,1,0.1580387205387205,,161,"```python
+import cadquery as cq
+
+# Create a coordinate system with specified Euler angles
+# Assuming Euler angles (roll, pitch, yaw) are provided as parameters
+# For this example, we'll use dummy values
+roll, pitch, yaw = 0, 0, 0  # Example values
+
+# Define translation vector
+translation = (0, 0, 0.75)  # Final part dimensions: 0.75 units in length, width, height
+
+# Create a base coordinate system
+base = cq.Workplane(""XY"").rect(1, 1).translate(translation)
+
+# Extrude the base to create the solid body
+result = base.extrude(0.75)
+
+# Display the result
+result
+```"
+20261210-smoke,test,base,00136609,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatness',339,"```python
+import cadquery as cq
+
+# Create the first part: chain link with two circular loops and a straight bar
+part1 = cq.Workplane('XY').flatness(0.01).box(0.18, 0.49, 0.01)
+
+# Create the second part: cylindrical object with diameter 0.10 and height 0.14
+part2 = cq.Workplane('XY').box(0.10, 0.14, 0.10)
+
+# Create the third part: cylindrical object with diameter 0.10 and height 0.17
+part3 = cq.Workplane('XY').box(0.10, 0.17, 0.10)
+
+# Create the fourth part: cylindrical object with hollow center, diameter 0.14, height 0.09
+part4 = cq.Workplane('XY').box(0.14, 0.09, 0.14).hole(0.07, 0.07, 0.07)
+
+# Create the fifth part: cylindrical object with hollow center, diameter 0.14, height 0.12
+part5 = cq.Workplane('XY').box(0.14, 0.12, 0.14).hole(0.07, 0.07, 0.07)
+
+# Assemble all parts into a single solid
+result = part1 + part2 + part3 + part4 + part5
+```"
+20261210-smoke,test,base,00007528,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',157,"```python
+import cadquery as cq
+
+# Create a new coordinate system with default settings
+cq.Workplane().basis()
+
+# Draw a two-dimensional sketch with two concentric circles
+circle1 = cq.Workplane().circle(0.05).center(0, 0)
+circle2 = cq.Workplane().circle(0.025).center(0, 0)
+
+# Scale the sketch down to fit the desired dimensions
+scale_factor = 0.1071 / 0.05  # Diameter of the cylinder
+sketch = cq.Workplane().union(circle1, circle2).scale(scale_factor)
+
+# Extrude the sketch to form a solid body
+result = sketch.extrude(0.75)
+```"
+20261210-smoke,test,lora,00739262,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',219,"import cadquery as cq
+
+# Define the coordinate system with Euler angles and translation vector
+# Assuming the coordinate system is defined with Euler angles (0, 0, 0) and translation (0, 0, 0)
+# For the purpose of this example, we'll use a simple coordinate system
+
+# Create a 2D sketch of the first face
+sketch = cq.Workplane(""XY"").box(0.75, 0.346875, 0.28125)
+
+# Scale the sketch to fit the desired dimensions
+scaled_sketch = sketch.scale(1.0)
+
+# Transform the scaled sketch into three dimensions by rotating and translating
+# Assuming the rotation and translation are defined as per the coordinate system
+transformed_sketch = scaled_sketch.rotate(0, 0, 1).translate(0, 0, 0)
+
+# Extrude the sketch to create the solid body
+result = transformed_sketch.extrude(0.28125)
+
+result.show()"
+20261210-smoke,test,lora,00670180,0,0.0,"SyntaxError: '(' was never closed (<string>, line 4)",1024,"import cadquery as cq
+
+# Create the first face with two loops
+face1 = cq.Workplane(""XY"").pushFace().add(cq.Workplane().add(cq.Circle(0.35).extrude(0.15)).add(cq.Circle(0.25).extrude(0.15)).add(cq.Circle(0.20).extrude(0.15)).add(cq.Circle(0.15).extrude(0.15)).add(cq.Circle(0.10).extrude(0.15)).add(cq.Circle(0.05).extrude(0.15)).add(cq.Circle(0.025).extrude(0.15)).add(cq.Circle(0.01).extrude(0.15)).add(cq.Circle(0.005).extrude(0.15)).add(cq.Circle(0.0025).extrude(0.15)).add(cq.Circle(0.001).extrude(0.15)).add(cq.Circle(0.0005).extrude(0.15)).add(cq.Circle(0.00025).extrude(0.15)).add(cq.Circle(0.0001).extrude(0.15)).add(cq.Circle(0.00005).extrude(0.15)).add(cq.Circle(0.000025).extrude(0.15)).add(cq.Circle(0.00001).extrude(0.15)).add(cq.Circle(0.000005).extrude(0.15)).add(cq.Circle(0.0000025).extrude(0.15)).add(cq.Circle(0.000001).extrude(0.15)).add(cq.Circle(0.0000005).extrude(0.15)).add(cq.Circle(0.00000025).extrude(0.15)).add(cq.Circle(0.0000001).extrude(0.15)).add(cq.Circle(0.00000005).extrude(0.15)).add(cq.Circle(0.000000025).extrude(0.15)).add(cq.Circle(0.00000001).extrude(0.15)).add(cq.Circle(0.000000005).extrude(0.15)).add(cq.Circle(0.0000000025).extrude(0.15)).add(cq.Circle(0.000000001).extrude(0.15)).add(cq.Circle(0.0000000005).extrude(0.15)).add(cq.Circle(0.00000000025).extrude(0.15)).add(cq.Circle(0.0000000001).extrude(0.15)).add(cq.Circle(0.00000000005).extrude(0.15)).add(cq.Circle(0.000000000025).extrude(0.15)).add(cq.Circle(0.00000000001).extrude(0.15)).add(cq.Circ"
+20261210-smoke,test,lora,00650988,0,0.0,"ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",127,"import cadquery as cq
+
+# Create a rounded rectangular base
+base = cq.Workplane(""Cylinder"").box(0.75, 0.4375, 0.4375).extrude(0.4375)
+
+# Create a curved surface on the top
+top_surface = cq.Workplane(""Cylinder"").box(0.75, 0.4375, 0.4375).extrude(0.4375)
+
+# Combine the base and the top surface
+result = base + top_surface
+
+result.show()"
+20261210-smoke,test,lora,00865943,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',255,"import cadquery as cq
+
+# Create a coordinate system
+cq.Workplane().basis().rotate(cq.Vector(0, 0, 1), 90).rotate(cq.Vector(1, 0, 0), 90).rotate(cq.Vector(0, 1, 0), 90).rotate(cq.Vector(0, 0, 1), 90).translate(cq.Vector(0, 0, 0))
+
+# Draw a two-dimensional sketch with two concentric circles
+outer_circle = cq.Circle(1.0).center(cq.Vector(0, 0, 0)).radius(0.5)
+inner_circle = cq.Circle(0.5).center(cq.Vector(0, 0, 0)).radius(0.25)
+
+# Create a two-dimensional sketch
+sketch = cq.Workplane().add(outer_circle).add(inner_circle)
+
+# Scale the sketch to the desired size
+sketch.scale(0.75, 0.75, 0.75)
+
+# Extrude the sketch along the normal direction
+result = sketch.extrude(cq.Vector(0, 0, 0.24))"
+20261210-smoke,test,lora,00494016,0,0.0,"SyntaxError: '(' was never closed (<string>, line 46)",1024,"import cadquery as cq
+
+# Create the L-shaped bracket
+result = cq.Workplane(""Cylinder"").workplane(0.017, 0.384, 0.75). \
+    extrude(0.017). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). \
+    translate((0.017, 0.017, 0.017)). "
+20261210-smoke,test,lora,00129658,0,0.0,AttributeError: module 'cadquery' has no attribute 'Circle',248,"import cadquery as cq
+
+# Create a 2D circle
+circle = cq.Circle(1.0).center(cq.Point(0, 0)).radius(0.5)
+
+# Scale the circle down
+scaled_circle = circle.scale(0.75)
+
+# Create a 3D sketch from the scaled circle
+sketch = cq.Workplane().add(scaled_circle)
+
+# Apply necessary rotations and translations
+# (Assuming the rotations and translations are defined in the context of the problem)
+# For the purpose of this example, we'll assume the transformations are applied as follows:
+# Rotate by 45 degrees around the Z-axis
+# Translate by (0, 0, 0.1)
+
+rotated_sketch = sketch.rotate(cq.Rotation(45, 0, 0, 1)).translate(cq.Point(0, 0, 0.1))
+
+# Extrude the sketch in both directions to create a solid body
+result = rotated_sketch.extrude(cq.Vector(0, 0, 1)).extrude(cq.Vector(0, 0, -1))
+
+# The resulting solid is stored in the variable 'result'"
+20261210-smoke,test,lora,00546750,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',189,"import cadquery as cq
+
+# Create a new coordinate system
+new_coord = cq.CoordSys()
+
+# Create a new face on the new coordinate system
+new_face = new_coord.face()
+
+# Draw a two-dimensional sketch on the new face
+sketch = new_face.sketch()
+
+# Draw a circle on the sketch
+sketch.circle(center=(0, 0), radius=10)
+
+# Scale the sketch to the desired size
+sketch.scale(factor=7.5)
+
+# Transform the sketch into a three-dimensional shape by rotating and translating it
+transformed_sketch = sketch.rotate(angle=90, axis=(0, 0, 1)).translate((0, 0, 75))
+
+# Extrude the sketch along the normal direction to create a solid body
+result = transformed_sketch.extrude(normal=(0, 0, 1), depth=75)
+
+print(result)"
+20261210-smoke,test,lora,00270779,0,0.0,TypeError: Workplane.rotate() missing 2 required positional arguments: 'axisEndPoint' and 'angleDegrees',266,"import cadquery as cq
+
+# Create a coordinate system with specific Euler angles and a translation vector
+# Define the Euler angles (in radians)
+euler_angles = (0.5, 1.0, 0.5)  # Example values, adjust as needed
+
+# Define the translation vector
+translation = (0.5, 0.5, 0.5)
+
+# Create a new coordinate system
+coordinate_system = cq.Workplane().translate(translation).rotate(euler_angles)
+
+# Draw a two-dimensional sketch on the first face
+sketch = coordinate_system.faces().first().workplane().sketch()
+
+# Draw eight lines on the sketch
+sketch.line(0, 0).line(1, 0).line(2, 0).line(3, 0).line(4, 0).line(5, 0).line(6, 0).line(7, 0)
+
+# Scale the sketch
+scaled_sketch = sketch.scale(1.5)
+
+# Transform the sketch into a three-dimensional model by rotating and translating it
+transformed_model = scaled_sketch.translate(translation).rotate(euler_angles)
+
+# Extrude the model to create a solid body
+result = transformed_model.extrude(0.5)"
+20261210-smoke,test,lora,00136609,0,0.0,ValueError: No pending wires present,390,"import cadquery as cq
+
+# Part 1: Chain link with two circular loops and a straight bar
+part1 = cq.Workplane().box(0.18, 0.49, 0.01).extrude(0.01).union(
+    cq.Workplane().circle(0.24).extrude(0.01).union(
+        cq.Workplane().circle(0.24).extrude(0.01)
+    )
+).extrude(0.01)
+
+# Part 2: Cylindrical object with diameter 0.10 and height 0.14
+part2 = cq.Workplane().box(0.10, 0.14, 0.01)
+
+# Part 3: Cylindrical object with diameter 0.10 and height 0.17
+part3 = cq.Workplane().box(0.10, 0.17, 0.01)
+
+# Part 4: Cylindrical object with hollow center, diameter 0.14 and height 0.09
+part4 = cq.Workplane().box(0.14, 0.09, 0.01).cut(
+    cq.Workplane().circle(0.07).extrude(0.01)
+)
+
+# Part 5: Cylindrical object with hollow center, diameter 0.14 and height 0.12
+part5 = cq.Workplane().box(0.14, 0.12, 0.01).cut(
+    cq.Workplane().circle(0.07).extrude(0.01)
+)
+
+# Assemble all parts
+result = part1.union(part2).union(part3).union(part4).union(part5)"
+20261210-smoke,test,lora,00007528,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',319,"import cadquery as cq
+
+# Create a new coordinate system with default settings
+cq.Workplane().basis().rotate(cq.Vector(0, 0, 1), cq.Vector(1, 0, 0), 90).rotate(cq.Vector(0, 0, 1), cq.Vector(0, 1, 0), 90).rotate(cq.Vector(0, 0, 1), cq.Vector(0, 0, 1), 90)
+
+# Draw a two-dimensional sketch with two concentric circles
+sketch = cq.Workplane().basis().circle(0.05).circle(0.045).move(cq.Vector(0, 0, 0)).rotate(cq.Vector(0, 0, 1), cq.Vector(1, 0, 0), 90).rotate(cq.Vector(0, 0, 1), cq.Vector(0, 1, 0), 90).rotate(cq.Vector(0, 0, 1), cq.Vector(0, 0, 1), 90)
+
+# Scale the sketch to fit the desired dimensions
+scaled_sketch = sketch.scale(0.75 / 0.05, 0.75 / 0.045, 1)
+
+# Extrude the scaled sketch to form a solid body
+result = scaled_sketch.extrude(cq.Vector(0, 0, 0.75))"
+20261210-smoke,val,lora,00842624,0,0.0,AttributeError: module 'cadquery' has no attribute 'circle',88,"import cadquery as cq
+
+# Create a circular shape on the first face
+circle = cq.circle(0.5).extrude(0.75)
+
+# Scale the circular shape to the desired size
+scaled_circle = circle.scale(0.025)
+
+# Transform the scaled shape into a three-dimensional object by extruding it along its normal direction
+result = scaled_circle.extrude(0.75)"
+20261210-smoke,val,lora,00763958,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',165,"import cadquery as cq
+
+# Create a new coordinate system
+new_coord = cq.CoordSys()
+
+# Define the dimensions of the rectangle
+length = 0.75
+width = 0.2
+height = 0.0293
+
+# Draw a 2D sketch on the xy plane of the new coordinate system
+sketch = new_coord.surf().plane().rect(length, width)
+
+# Scale the rectangle to the desired dimensions
+scaled_sketch = sketch.scale(length, width, height)
+
+# Transform the scaled 2D sketch into 3D using the coordinate system's transformations
+transformed_sketch = scaled_sketch.transform(new_coord.transformation())
+
+# Extrude the 2D sketch to create a solid body
+result = transformed_sketch.extrude(height)"
+20261210-smoke,val,lora,00593025,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',254,"import cadquery as cq
+
+# Create a new coordinate system with specific Euler angles and a translation vector
+# Assuming Euler angles (roll, pitch, yaw) and translation vector (x, y, z)
+# For this example, we'll use arbitrary values
+euler_angles = (0, 0, 0)  # No rotation
+translation_vector = (0, 0, 0)  # No translation
+
+# Create a 2D sketch on the first face
+sketch = cq.Workplane(""XY"").rect(1, 1)
+
+# Scale the sketch to reduce its size
+scaled_sketch = sketch.scale(0.5)
+
+# Transform the scaled sketch into three-dimensional space using the same coordinate adjustments
+# Assuming the same coordinate adjustments (euler_angles and translation_vector)
+transformed_sketch = scaled_sketch.transform(euler_angles, translation_vector)
+
+# Extrude the sketch along its normal to create a solid rectangular block
+# Assuming the normal vector is (0, 0, 1) for extrusion along the z-axis
+extruded_block = transformed_sketch.extrude(0.086)
+
+# The final solid is stored in the variable 'result'
+result = extruded_block"
+20261210-smoke,val,lora,00562476,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',219,"import cadquery as cq
+
+# Define a new coordinate system with specific rotations and translations
+# (Assuming the coordinate system is defined as a rotation and translation)
+# For the purpose of this example, we'll use a simple coordinate system
+# with a rotation of 0 degrees and translation of (0, 0, 0)
+# (This is a placeholder; actual coordinate system definitions would be more complex)
+
+# Draw a two-dimensional sketch on the plane defined by this coordinate system
+# forming a rectangle
+rectangle = cq.Workplane(""XY"").rect(0.75, 0.41)
+
+# Scale the rectangle down
+scaled_rectangle = rectangle.scale(0.11)
+
+# Extrude the transformed sketch in both directions to create a solid body
+result = scaled_rectangle.extrude(0.11, direction=cq.Vector(0, 0, 1)).extrude(0.11, direction=cq.Vector(0, 0, -1))
+
+# The final solid body is stored in the variable 'result'"
+20261210-smoke,val,lora,00503684,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',233,"import cadquery as cq
+
+# Create a new coordinate system with specific Euler angles and a translation vector
+# Assuming Euler angles (roll, pitch, yaw) and translation vector (x, y, z)
+# These values are placeholders and should be replaced with actual values
+euler_angles = (0, 0, 0)  # Example values
+translation_vector = (0, 0, 0)  # Example values
+
+# Create a rectangular shape on the first face
+rect = cq.Workplane(""XY"").rect(1, 0.5).translate(translation_vector)
+
+# Scale the rectangle to adjust its size
+scaled_rect = rect.scale(0.5)
+
+# Rotate and translate the rectangle to align with the desired orientation
+rotated_rect = scaled_rect.rotate(euler_angles).translate(translation_vector)
+
+# Extrude the rectangle along the normal direction to create a solid three-dimensional rectangular section
+# Assuming the normal direction is along the Z-axis
+extruded_rect = rotated_rect.extrude(0.075)
+
+# The final solid is stored in the variable 'result'
+result = extruded_rect"
+20261210-smoke,val,lora,00222413,0,0.0,TypeError: 'float' object is not subscriptable,333,"import cadquery as cq
+
+# Create a new coordinate system with Euler angles and translation vector
+# Define the coordinate system
+x, y, z = 0, 0, 0
+rot = (0, 0, 0, 1)  # Euler angles (roll, pitch, yaw, z)
+trans = (0, 0, 0)
+
+# Create a rectangular plate with rounded corners and two smaller circles
+# Define the rectangle dimensions
+length = 0.75
+width = 0.1875
+height = 0.01171875
+
+# Create a rectangle with rounded corners
+rect = cq.Workplane(""XY"").rect(length, width, height).rounded(0.01)
+
+# Create two smaller circles inside the rectangle
+circle1 = cq.Workplane(""XY"").circle(0.05).extrude(height)
+circle2 = cq.Workplane(""XY"").circle(0.05).extrude(height)
+
+# Scale the sketch down by 75%
+scaled_rect = rect * 0.75
+
+# Rotate and translate the sketch to position it correctly in 3D space
+# Define the rotation and translation
+rot = (0, 0, 0, 1)  # Euler angles (roll, pitch, yaw, z)
+trans = (0, 0, 0)
+
+# Apply the rotation and translation
+rotated_scaled_rect = scaled_rect.rotate(rot).translate(trans)
+
+# Extrude the sketch to create a solid rectangular plate
+result = rotated_scaled_rect.extrude(height)"
+20261210-smoke,val,lora,00650792,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',70,"import cadquery as cq
+
+# Create a rectangular base with rounded edges and corners
+base = cq.Workplane('XY').rectangular(0.75, 0.63).rounded(0.03)
+
+# Extrude the base to form a solid cube
+result = base.extrude(0.03)"
+20261210-smoke,val,lora,00051433,0,0.0,AttributeError: 'Workplane' object has no attribute 'rotateZ',207,"import cadquery as cq
+
+# Create the base
+base = cq.Workplane(""XY"").box(0.75, 0.75, 0.028125)
+
+# Create the rounded cylindrical body
+rounded_cylindrical_body = cq.Workplane(""XY"").box(0.28125, 0.28125, 0.328125).rotateZ(90).translate((0, 0, 0.328125))
+
+# Create the rectangular block with rounded edges
+rectangular_block = cq.Workplane(""XY"").box(0.13125, 0.46875, 0.328125).rotateZ(90).translate((0, 0, 0.328125))
+
+# Assemble the parts
+result = base.union(rounded_cylindrical_body).union(rectangular_block)"
+20261210-smoke,val,lora,00236238,0,0.0,ValueError: No pending wires present,121,"import cadquery as cq
+
+# Create the first cylindrical part with a flat top surface
+first_part = cq.Workplane('XY').box(0.75, 0.75, 0.21).extrude(0.21)
+
+# Create the second cylindrical part with rounded edges
+second_part = cq.Workplane('XY').box(0.375, 0.375, 0.75).extrude(-0.75)
+
+# Assemble the two parts
+result = first_part + second_part
+
+result.show()"
+20261210-smoke,val,lora,00574139,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',179,"import cadquery as cq
+
+# Create a new coordinate system with specific angles and a small translation
+# Define the base dimensions
+length = 0.75
+width = 0.0208
+height = 0.0208
+
+# Create a rectangular base on a single face
+base = cq.Workplane(""XY"").rect(length, width).translate((0, 0, 0))
+
+# Scale the rectangle to fit the desired size
+base = base.scale(1.0)
+
+# Apply the previously set angles and translation
+base = base.rotate((0, 0, 1), 0).translate((0, 0, 0))
+
+# Extrude the shape along its normal direction to create a solid rectangular base
+result = base.extrude(height, direction=(0, 0, 1))
+
+result.show()"

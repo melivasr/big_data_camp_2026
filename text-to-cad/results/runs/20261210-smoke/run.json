@@ -1,0 +1,1 @@
+{"corrida": "20261210-smoke", "modelo": "Qwen/Qwen3-1.7B", "n_train": 40, "n_val": 10, "n_test": 10, "epocas": 1, "commit": "b46efd7"}
