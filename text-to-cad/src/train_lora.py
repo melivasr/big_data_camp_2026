@@ -85,7 +85,7 @@ def main():
     val = [encode(r, tok, args.max_len) for r in load_split("val", args.data_dir)]
     print(f"train {len(train)}  val {len(val)}")
 
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.bfloat16)
+    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16)
     model = get_peft_model(
         model,
         LoraConfig(
@@ -108,7 +108,7 @@ def main():
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.05,
+        warmup_steps=0.05,  # en transformers 5 un valor < 1 es la fracción de pasos
         max_grad_norm=1.0,
         bf16=True,
         logging_steps=1,  # cada iteración queda en log_history para auditarla
@@ -120,7 +120,6 @@ def main():
         load_best_model_at_end=True,
         metric_for_best_model="eval_loss",
         greater_is_better=False,
-        group_by_length=True,
         remove_unused_columns=False,
         report_to="none",
         seed=args.seed,
