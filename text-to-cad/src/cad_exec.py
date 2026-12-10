@@ -24,12 +24,16 @@ from pathlib import Path
 
 THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
 FENCE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL)
+OPEN_FENCE_RE = re.compile(r"```(?:python|py)?\s*\n(.*)", re.DOTALL)
 
 
 def extract_code(text: str) -> str:
-    """Quita el bloque <think> y, si el modelo envolvió el código en ```, toma el primer bloque."""
+    """Quita el bloque <think> y, si el modelo envolvió el código en ```, toma el primer bloque.
+
+    Si la salida se cortó por max_new_tokens, el bloque queda sin cerrar: se toma desde la apertura.
+    """
     text = THINK_RE.sub("", text)
-    m = FENCE_RE.search(text)
+    m = FENCE_RE.search(text) or OPEN_FENCE_RE.search(text)
     return (m.group(1) if m else text).strip() + "\n"
 
 
