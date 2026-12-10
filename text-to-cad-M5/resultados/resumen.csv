@@ -1,0 +1,6 @@
+modelo,brazo,n,valido,dims_ok,vol_ok,centro_ok,estricto,iou,iou_rotaciones,minutos
+Qwen3-1.7B,A_cero,20,0.15,0.0,0.1,0.0,0.0,0.009,0.089,3.2
+Qwen3-1.7B,A_reglas,20,0.25,0.0,0.1,0.0,0.0,0.01,0.122,2.9
+Qwen3-1.7B,B_ejemplos,20,0.7,0.1,0.1,0.0,0.0,0.057,0.147,5.1
+Qwen3-1.7B,B_reintento,20,0.75,0.1,0.1,0.0,0.0,0.057,0.147,8.2
+Qwen3-1.7B,C_ajustado,20,0.9,0.35,0.35,0.35,0.2,0.343,0.52,4.2
