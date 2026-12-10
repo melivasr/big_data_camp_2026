@@ -3,6 +3,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{listings}
 \usepackage{dirtree}
 \usepackage{tikz}
@@ -14,6 +15,7 @@
 \definecolor{verde}{HTML}{55A868}
 \definecolor{rojo}{HTML}{C44E52}
 \definecolor{fondo}{HTML}{F4F4F4}
+\definecolor{morado}{HTML}{8172B3}
 \setbeamercolor{frametitle}{bg=black!85}
 \setbeamercolor{progress bar}{fg=naranja}
 \setbeamercolor{alerted text}{fg=naranja!90!black}
@@ -41,8 +43,8 @@
 \alert{mejores} que el mismo modelo sin ajustar?
 \medskip
 
-\textbf{Diseño pareado:} los mismos prompts de prueba pasan por tres brazos y se
-comparan pieza por pieza.
+\textbf{Diseño pareado:} los mismos prompts de prueba pasan por tres brazos y por el
+modelo que publicaron los autores, y se comparan pieza por pieza.
 \medskip
 
 \textbf{Dónde:} A100 por SSH desde WSL. La laptop (7,35 GB, sin CUDA) solo para
@@ -55,8 +57,9 @@ depurar con 20--50 ejemplos.
 \node[arm, fill=gris, below=6mm of p] (a) {A: original, 0-shot};
 \node[arm, fill=azul, below=2mm of a] (b) {B: original, 2-shot};
 \node[arm, fill=naranja, below=2mm of b] (c) {C: LoRA, $N = 2000$};
-\node[draw, rounded corners, fill=fondo, below=6mm of c, minimum width=40mm, minimum height=8mm] (e) {ejecutar + comparar con la referencia};
-\draw[->] (p) -- (a); \draw[->] (c) -- (e);
+\node[arm, fill=morado, below=2mm of c] (d) {D: publicado (techo)};
+\node[draw, rounded corners, fill=fondo, below=6mm of d, minimum width=40mm, minimum height=8mm] (e) {ejecutar + comparar con la referencia};
+\draw[->] (p) -- (a); \draw[->] (d) -- (e);
 \end{tikzpicture}
 \end{columns}
 \end{frame}
@@ -80,41 +83,69 @@ depurar con 20--50 ejemplos.
 \textbf{Text-to-CadQuery} (Xie y Ju, arXiv:2505.06507)
 \begin{itemize}\small
 \item Agrega a cada modelo un \alert{programa CadQuery} equivalente
+\item 175\,764 pares en Hugging Face: 158\,276 train / 8744 val / 8744 test
 \item Traducción determinista y validada: 99,6\,\% ejecuta, 98,7\,\% pasa caja, centro y volumen
 \item Tokens por ejemplo: mediana 331, media 428, 96\,\% $<$ 1024
-\item Qwen2.5-0.5B con todo el dataset: IoU 0,59 en el test sin duplicados
+\item Publicaron los modelos ajustados de 0.5B a 7B
 \end{itemize}
 \end{columns}
 \end{frame}
 
-\begin{frame}[fragile]{Un ejemplo: texto L2 $\rightarrow$ programa}
+\begin{frame}{¿Qué versión del dataset usar?}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.37\textwidth}>{\raggedright\arraybackslash}p{0.37\textwidth}@{}}
+\toprule
+& \textbf{\color{verde!60!black}Oficial:} \texttt{ricemonster/Text-to-CadQuery} & \textbf{\color{rojo}Vieja:} \texttt{ricemonster/IEEE-T-ASE} \\
+\midrule
+Cómo se hizo el código & Traducción \alert{determinista} del vector CAD, sin LLM & Generado por Gemini 2.0 Flash \\
+Verificación & 98,7\,\% pasa caja, centro y volumen & Ninguna \\
+Tamaño & 175\,764 (158\,276 / 8744 / 8744) & $\sim$170\,000, 90/5/5 \\
+Estilo & Bajo nivel: \texttt{lineTo}, \texttt{threePointArc}, coordenadas literales & Más legible: variables con nombre, \texttt{.rect()}, comentarios \\
+Fecha & noviembre de 2026 (enlazado desde el GitHub) & mayo de 2025 \\
+\bottomrule
+\end{tabular}
+\medskip
+
+Los textos de entrada son \alert{los mismos}; cambia la respuesta. Usamos la oficial: es la que
+mide el paper y cada programa reproduce la pieza. La legibilidad de la vieja viene de un LLM sin
+verificar. Ninguna ficha declara licencia: rige la de Text2CAD (CC BY-NC-SA 4.0).
+\end{frame}
+
+\begin{frame}[fragile]{Un ejemplo real del test}
 \begin{columns}[T]
 \column{0.42\textwidth}
 \small\itshape
-``Start by creating a solid cylindrical object with a flat circular top and bottom.
-The cylinder has a length and width of 0.75 and a height of 0.3. Next, construct a
-hollow center within this cylinder. The hollow section has a length and width of 0.42
-and a height of 0.3\dots''
+``Start by creating a new coordinate system with specific angles and translations. Then, draw a
+circular shape on the first face. [\dots] Extrude the shape in both directions along the normal to
+create a solid body. The final dimensions of the object will be 0.3 units in length and width,
+and 0.375 units in height.''
 \normalfont\medskip
 
-\footnotesize Las medidas vienen \alert{en el texto}: el modelo las copia y aprende a
-ubicarlas. La altura 0.2969 (y no 0.3) viene de la cuantización del CAD original.
+\footnotesize
+\begin{itemize}
+\item Las \alert{medidas} vienen en el texto; la \alert{ubicación} (rotación y traslación) no.
+  Esa parte el modelo la tiene que inferir: espera fallas en la métrica de centro.
+\item La última línea \alert{se quita}: la ruta tiene el \texttt{uid}, imposible de deducir del texto.
+\end{itemize}
 
 \column{0.55\textwidth}
-\begin{lstlisting}
+\begin{lstlisting}[escapeinside={(*}{*)}]
 import cadquery as cq
+
 # Part 1: new
-part_1 = (cq.Workplane("XY")
-    .moveTo(0.3765, 0.3765).circle(0.3735)
-    .extrude(0.2969))
-# Part 2: cut
-part_2 = (cq.Workplane("XY")
-    .moveTo(0.2118, 0.2118).circle(0.2101)
-    .extrude(0.2969))
-part_2 = part_2.translate((0.164062, 0.164062, 0))
-result = part_1.cut(part_2)
+part_1 = (
+    cq.Workplane("XY")
+    .moveTo(0.149, 0.149)
+    .circle(0.1479)
+    .extrude(0.375)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90).translate((0, 0.5625, 0))
+
+result = part_1
+
+(*\color{rojo}\bfseries cq.exporters.export(result, "./stlcq/0038/00380995.stl")*)
 \end{lstlisting}
-{\tiny Fuente: Xie y Ju, apéndice B.}
+{\tiny Ítem 00380995 del split de prueba de \texttt{ricemonster/Text-to-CadQuery}.}
 \end{columns}
 \end{frame}
 
@@ -127,11 +158,11 @@ result = part_1.cut(part_2)
 \begin{tikzpicture}[font=\scriptsize, >=Stealth, node distance=4mm,
   st/.style={draw, rounded corners, fill=fondo, minimum width=24mm, minimum height=11mm, align=center},
   flt/.style={st, fill=naranja!18}]
-\node[st] (s1) {\textbf{1. Descargar}\\Text2CAD + CadQuery\\(GitHub del proyecto)};
+\node[st] (s1) {\textbf{1. Descargar}\\\texttt{ricemonster/}\\\texttt{Text-to-CadQuery}};
 \node[flt, right=of s1] (s2) {\textbf{2. Ejecutar}\\cada referencia\\descartar las que fallan};
-\node[flt, right=of s2] (s3) {\textbf{3. Elegir nivel}\\prompts L2\\(como el paper)};
+\node[flt, right=of s2] (s3) {\textbf{3. Quitar export}\\sacar el \texttt{uid} de la ruta\\y borrar la línea};
 \node[flt, right=of s3] (s4) {\textbf{4. Filtrar largo}\\tokens $\le$ 1024};
-\node[st, right=of s4] (s5) {\textbf{5. Dividir}\\por modelo CAD\\train / val / test};
+\node[st, right=of s4] (s5) {\textbf{5. Splits oficiales}\\por modelo CAD\\158k / 8,7k / 8,7k};
 \node[flt, below=9mm of s5] (s6) {\textbf{6. Deduplicar test}\\mismo programa o\\misma caja + volumen};
 \node[st, left=of s6] (s7) {\textbf{7. Muestrear}\\$N$ de train\\estratificado};
 \node[st, left=of s7] (s8) {\textbf{8. Formatear}\\JSONL \texttt{messages}\\system/user/assistant};
@@ -146,8 +177,8 @@ result = part_1.cut(part_2)
 \textbf{En naranja, los filtros}: cada uno registra cuántos ejemplos quita y por qué.
 Así el número final es auditable.
 \column{0.48\textwidth}\small
-\textbf{Dividir por modelo CAD}, no por prompt: un mismo modelo tiene 4 prompts y no puede
-quedar en train y en test a la vez. En el paper, el 43,7\,\% del test tenía gemelo en train.
+\textbf{Los splits oficiales ya separan por modelo CAD}, pero DeepCAD repite piezas simples:
+en el paper, el 43,7\,\% del test tenía un gemelo geométrico en train. Por eso el paso 6.
 \end{columns}
 \end{frame}
 
@@ -155,9 +186,9 @@ quedar en train y en test a la vez. En el paper, el 43,7\,\% del test tenía gem
 \begin{lstlisting}[language={}]
 {"messages": [
   {"role": "system",    "content": "Responde solo con codigo CadQuery que define `result`."},
-  {"role": "user",      "content": "Start by creating a solid cylindrical object ... height of 0.3 ..."},
+  {"role": "user",      "content": "Start by creating a new coordinate system ... 0.375 units in height."},
   {"role": "assistant", "content": "import cadquery as cq\n# Part 1: new\npart_1 = ..."}],
- "uid": "00099764", "nivel": "L2", "extrusiones": 2, "source": "text2cad-v1.1"}
+ "uid": "00380995", "extrusiones": 1, "source": "ricemonster/Text-to-CadQuery"}
 \end{lstlisting}
 \vspace{2mm}
 \centering
@@ -166,7 +197,7 @@ quedar en train y en test a la vez. En el paper, el 43,7\,\% del test tenía gem
 \node[tok, fill=gris!30] (a) {<|im\_start|>system};
 \node[tok, fill=gris!30, right=0pt of a] (b) {Responde solo con...};
 \node[tok, fill=gris!30, right=0pt of b] (c) {<|im\_start|>user};
-\node[tok, fill=gris!30, right=0pt of c] (d) {Start by creating ... 0.3};
+\node[tok, fill=gris!30, right=0pt of c] (d) {Start by creating ... 0.375 units in height.};
 \node[tok, fill=gris!30, right=0pt of d] (e) {<|im\_start|>assistant};
 \node[tok, fill=naranja!60, right=0pt of e] (f) {import cadquery as cq ...};
 \node[tok, fill=naranja!60, right=0pt of f] (g) {<|im\_end|>};
@@ -175,6 +206,13 @@ quedar en train y en test a la vez. En el paper, el 43,7\,\% del test tenía gem
 \draw[decorate, decoration={brace, mirror, amplitude=4pt}] (f.south west) -- (g.south east)
   node[midway, below=5pt, font=\small\rmfamily] {se aprende};
 \end{tikzpicture}}
+\vspace{2mm}
+
+\footnotesize\raggedright
+\textbf{Diferencia con el repo oficial:} \texttt{train\_qwen25\_sft.py} usa el formato
+\texttt{\#\#\# Instruction / \#\#\# Response} y calcula la pérdida \alert{sobre todo el texto}
+(\texttt{labels = input\_ids}). Aquí usamos la plantilla de chat de Qwen3 y la pérdida solo sobre
+el código. Hay que decirlo al comparar con el modelo publicado.
 \end{frame}
 
 % ------------------------------------------------------------------
@@ -229,7 +267,7 @@ def ejecuta(pred, ref) -> bool: ...
 .3 processed/\DTcomment{train/val/test.jsonl}.
 .2 src/cadft/.
 .3 data/\DTcomment{pasos del pipeline}.
-.3 generation/\DTcomment{Generador: 0-shot, 2-shot, LoRA}.
+.3 generation/\DTcomment{Generador: 0-shot, 2-shot, LoRA, publicado}.
 .3 execution/\DTcomment{sandbox CadQuery + timeout}.
 .3 metrics/\DTcomment{validez, dims, vol, IoU, pruebas}.
 .3 viz/\DTcomment{hoja pareada y gráficas}.
@@ -263,13 +301,13 @@ def ejecuta(pred, ref) -> bool: ...
 
 \begin{frame}{Hoja de comparación pareada}
 \begin{columns}[c]
-\column{0.58\textwidth}
+\column{0.68\textwidth}
 \centering
-\includegraphics[height=0.86\textheight]{figuras/hoja_pareada.png}
-\column{0.4\textwidth}\small
+\includegraphics[width=\linewidth]{figuras/hoja_pareada.png}
+\column{0.3\textwidth}\footnotesize
 \begin{itemize}
 \item \textbf{Filas}: piezas del test, ordenadas de simple a compleja.
-\item \textbf{Columnas}: referencia y los tres brazos, con el \alert{mismo prompt}.
+\item \textbf{Columnas}: referencia, los tres brazos y el modelo publicado, con el \alert{mismo prompt}.
 \item \textbf{Borde}: semáforo por IoU; rojo si no ejecuta, con el error real.
 \item En el informe: 3 filas elegidas (mejor, peor, sorprendente) + una hoja completa de
   24 ítems al azar en el anexo.
@@ -341,34 +379,35 @@ más grande. La estrella es el dato real del paper (techo esperable).
 
 \begin{frame}{Resultado esperado de la comparación}
 \begin{columns}[T]
-\column{0.58\textwidth}
-\small
-\begin{tabular}{@{}lccc@{}}
+\column{0.6\textwidth}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-Test sin duplicados & 0-shot & 2-shot & LoRA $N$=2000 \\
+Test sin dupl. & 0-shot & 2-shot & LoRA & \color{morado}Publicado \\
 \midrule
-No ejecuta & 40--80\,\% & 20--50\,\% & 10--25\,\% \\
-Dim $\pm$5\,\% & $<$5\,\% & 5--15\,\% & 30--50\,\% \\
-IoU medio & 0,05--0,20 & 0,15--0,35 & 0,40--0,55 \\
+No ejecuta & 40--80\,\% & 20--50\,\% & 10--25\,\% & \color{morado}6,9\,\% \\
+Dim $\pm$5\,\% & $<$5\,\% & 5--15\,\% & 30--50\,\% & \color{morado}60,0\,\% \\
+IoU medio & 0,05--0,20 & 0,15--0,35 & 0,40--0,55 & \color{morado}0,59 \\
 \bottomrule
 \end{tabular}
 
 \vspace{1mm}
-{\scriptsize Estimación nuestra. Referencia real: Qwen2.5-0.5B con todo el dataset logra
-6,9\,\% inválidos, 60\,\% Dim y IoU 0,59.}
-\column{0.4\textwidth}\small
+{\scriptsize LoRA con $N = 2000$. Tres primeras columnas: estimación nuestra. Publicado: cifras reales del paper
+(Qwen2.5-0.5B, todo el dataset, ajuste completo); en nuestro subconjunto se vuelve a medir.}
+\column{0.37\textwidth}\footnotesize
 \begin{itemize}
 \item El original falla por \alert{convención} (dónde ubicar, \texttt{result}, API inventada), no
   por geometría.
 \item Con 200--250 ítems, McNemar da $p \ll 0{,}001$.
 \item El riesgo es \alert{inflar} la diferencia: por eso el brazo 2-shot y el filtro de
   duplicados.
+\item El publicado marca \alert{cuánto falta}: la distancia entre C y D es lo que aportarían más datos.
 \end{itemize}
 \end{columns}
 \end{frame}
 
 \begin{frame}[standout]
-Datos limpios $\rightarrow$ tres brazos con el mismo prompt $\rightarrow$\\
+Dataset oficial $\rightarrow$ tres brazos + el publicado con el mismo prompt $\rightarrow$\\
 evaluación ejecutable y pareada
 \end{frame}
 
@@ -376,7 +415,8 @@ evaluación ejecutable y pareada
 \footnotesize
 \begin{itemize}
 \item H. Xie y F. Ju. \emph{Text-to-CadQuery: Automating CAD Model Generation from Text with Scalable
-  Large Language Models}. arXiv:2505.06507v2.\\ \url{https://github.com/Text-to-CadQuery/Text-to-CadQuery}
+  Large Language Models}. IEEE T-ASE, 2026, arXiv:2505.06507v2.\\ \url{https://github.com/Text-to-CadQuery/Text-to-CadQuery}\\
+  Datos: \url{https://huggingface.co/datasets/ricemonster/Text-to-CadQuery}
 \item M. S. Khan et al. \emph{Text2CAD: Generating Sequential CAD Designs from Beginner-to-Expert Level
   Text Prompts}. NeurIPS 2024, arXiv:2409.17106.\\ \url{https://huggingface.co/datasets/SadilKhan/Text2CAD}
 \item E. J. Hu et al. \emph{LoRA: Low-Rank Adaptation of Large Language Models}. ICLR 2022.
