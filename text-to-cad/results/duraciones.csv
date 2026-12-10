@@ -1,11 +1,11 @@
 corrida,paso,segundos
-20261210-it1,"1. Preprocesamiento",14
-20261210-it1,"2a. STL de referencia (test)",16
-20261210-it1,"2b. STL de referencia (val)",16
-20261210-it1,"3. Generación test, original",54
-20261210-it1,"4. Ajuste LoRA",264
-20261210-it1,"5a. Generación test, LoRA",50
-20261210-it1,"5b. Generación val, LoRA",61
-20261210-it1,"6a. Evaluación test (pareada)",33
-20261210-it1,"6b. Evaluación val (LoRA)",16
-20261210-it1,"7. Figuras",1
+20261210-it2,"1. Preprocesamiento",86
+20261210-it2,"2a. STL de referencia (test)",16
+20261210-it2,"2b. STL de referencia (val)",16
+20261210-it2,"3. Generación test, original",34
+20261210-it2,"4. Ajuste LoRA",218
+20261210-it2,"5a. Generación test, LoRA",49
+20261210-it2,"5b. Generación val, LoRA",81
+20261210-it2,"6a. Evaluación test (pareada)",32
+20261210-it2,"6b. Evaluación val (LoRA)",17
+20261210-it2,"7. Figuras",1

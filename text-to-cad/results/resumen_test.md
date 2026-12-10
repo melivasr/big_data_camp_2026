@@ -2,9 +2,9 @@
 
 | Modelo | Ejecuta | IoU medio (IC 95 %) |
 |---|---|---|
-| base | 16.0 % | 0.005 (0.001–0.010) |
-| lora | 76.0 % | 0.226 (0.147–0.310) |
+| base | 10.0 % | 0.004 (0.000–0.010) |
+| lora | 94.0 % | 0.320 (0.229–0.419) |
 
-- McNemar (ejecuta): solo base 1, solo LoRA 31, p = 1.5e-08
-- Diferencia pareada de IoU (LoRA − base): +0.221 (IC 95 % +0.142 a +0.305)
-- Piezas donde LoRA mejora / empeora / empata: 34 / 1 / 15
+- McNemar (ejecuta): solo base 0, solo LoRA 42, p = 4.5e-13
+- Diferencia pareada de IoU (LoRA − base): +0.315 (IC 95 % +0.224 a +0.415)
+- Piezas donde LoRA mejora / empeora / empata: 42 / 1 / 7
