@@ -44,10 +44,12 @@ paso() {  # paso "nombre" comando...
 paso "1. Preprocesamiento" python preprocessing.py --model "$MODEL" --out ../data \
   --n_train "$N_TRAIN" --n_val "$N_VAL" --n_test "$N_TEST"
 paso "2. STL de referencia (test)" python make_gt_stl.py --split test
-paso "3. Generación test, original" python generate.py --model "$MODEL" --split test --tag base
+paso "3. Generación test, original" python generate.py --model "$MODEL" --split test --tag base \
+  --batch_size "${GEN_BATCH:-16}" --repetition_penalty "${REP_PENALTY:-1.05}"
 paso "4. Ajuste LoRA" python train_lora.py --model "$MODEL" --epochs "$EPOCHS" \
   --lr "${LR:-2e-4}" --batch_size "${BATCH:-4}" --grad_accum "${ACCUM:-4}" --rank "${RANK:-16}"
-paso "5. Generación test, LoRA" python generate.py --model "$MODEL" --split test --tag lora --adapter ../outputs/lora
+paso "5. Generación test, LoRA" python generate.py --model "$MODEL" --split test --tag lora --adapter ../outputs/lora \
+  --batch_size "${GEN_BATCH:-16}" --repetition_penalty "${REP_PENALTY:-1.05}"
 paso "6. Evaluación test (pareada)" python evaluate.py --split test --tags base lora
 paso "7. Figuras" python figures.py
 
