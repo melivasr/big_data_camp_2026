@@ -6,17 +6,21 @@ Pasos:
   2. (Opcional) Valida ejecutando cada script con timeout y descarta los que fallan.
   3. Deduplica por código normalizado.
   4. Filtra por longitud en tokens.
-  5. Convierte a formato `messages` (system / user / assistant) y guarda en JSONL.
+  5. Convierte a formato `messages` (system / user / assistant), conserva el `uid` de cada pieza
+     y guarda en JSONL.
+  6. (Opcional) Muestrea n_train / n_val / n_test de cada split oficial (70/15/15 = 3500/750/750).
 
 Uso:
-  python preprocess_text2cadquery.py --model Qwen/Qwen2.5-Coder-7B-Instruct --out data_sft --validate
+  python preprocessing.py --model Qwen/Qwen3-1.7B --out data --n_train 3500 --n_val 750 --n_test 750
 """
+
 import argparse
 import hashlib
 import multiprocessing as mp
+import os
 import re
 
-from datasets import load_dataset, DatasetDict
+from datasets import DatasetDict, load_dataset
 from transformers import AutoTokenizer
 
 SYSTEM_PROMPT = (
@@ -27,6 +31,13 @@ SYSTEM_PROMPT = (
 
 EXPORT_RE = re.compile(r"^\s*cq\.exporters\.export\(\s*([A-Za-z_]\w*)\s*,.*\)\s*$")
 ANY_EXPORT_RE = re.compile(r"exporters\.export|\.stl['\"]")
+UID_RE = re.compile(r"(\d{8})\.stl")
+
+
+def extract_uid(code: str) -> str | None:
+    """El uid de la pieza viene en la ruta del export: ./stlcq/0038/00380995.stl -> 00380995."""
+    m = UID_RE.search(code)
+    return m.group(1) if m else None
 
 
 def clean_code(code: str) -> str | None:
@@ -51,11 +62,11 @@ def clean_code(code: str) -> str | None:
         return None
 
     body = "\n".join(kept)
-    if re.search(r"^result\s*=", body, flags=re.M):
+    if re.search(r"^result\s*=", body, flags=re.MULTILINE):
         return body + "\n"
     if exported_var is None:
         # Fallback: última variable asignada a nivel superior
-        assigns = re.findall(r"^([A-Za-z_]\w*)\s*=", body, flags=re.M)
+        assigns = re.findall(r"^([A-Za-z_]\w*)\s*=", body, flags=re.MULTILINE)
         if not assigns:
             return None
         exported_var = assigns[-1]
@@ -73,11 +84,11 @@ def normalize_for_hash(code: str) -> str:
 def _run(code, q):
     try:
         ns = {}
-        exec(code, ns)
+        exec(code, ns)  # noqa: S102 - validar ejecutando el script es el objetivo
         r = ns["result"]
         shape = r.val() if hasattr(r, "val") else r
         q.put(bool(shape.isValid()) and shape.Volume() > 1e-9)
-    except Exception:
+    except Exception:  # noqa: BLE001 - cualquier fallo invalida el script
         q.put(False)
 
 
@@ -94,11 +105,21 @@ def executes_ok(code: str, timeout: float = 20.0) -> bool:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="Qwen/Qwen2.5-Coder-7B-Instruct")
+    ap.add_argument("--model", default="Qwen/Qwen3-1.7B")
     ap.add_argument("--out", default="data_sft")
     ap.add_argument("--max_tokens", type=int, default=2048)
-    ap.add_argument("--validate", action="store_true", help="ejecuta cada script (requiere cadquery)")
+    ap.add_argument(
+        "--validate",
+        action="store_true",
+        help="ejecuta cada script (requiere cadquery)",
+    )
     ap.add_argument("--num_proc", type=int, default=8)
+    ap.add_argument(
+        "--n_train", type=int, default=None, help="muestras de train (None = todas)"
+    )
+    ap.add_argument("--n_val", type=int, default=None)
+    ap.add_argument("--n_test", type=int, default=None)
+    ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
     tok = AutoTokenizer.from_pretrained(args.model)
@@ -106,12 +127,10 @@ def main():
 
     def prep(ex):
         code = clean_code(ex["output"])
-        return {"code": code, "ok": code is not None}
+        uid = extract_uid(ex["output"])
+        return {"code": code, "uid": uid, "ok": code is not None and uid is not None}
 
     ds = ds.map(prep, num_proc=args.num_proc).filter(lambda ex: ex["ok"])
-
-    if args.validate:
-        ds = ds.filter(lambda ex: executes_ok(ex["code"]), num_proc=args.num_proc)
 
     # Dedup dentro de train y quitar de train lo que aparece en val/test (evita fuga)
     def h(ex):
@@ -141,7 +160,25 @@ def main():
     ds = ds.map(to_messages, num_proc=args.num_proc)
     ds = ds.filter(lambda ex: ex["n_tok"] <= args.max_tokens)
 
-    ds = DatasetDict({k: v.select_columns(["messages"]) for k, v in ds.items()})
+    # Muestreo por split. Con --validate se sobremuestrea un 10 % para reponer los que fallan,
+    # así no hay que ejecutar los ~158k scripts.
+    sizes = {"train": args.n_train, "validation": args.n_val, "test": args.n_test}
+    for split, n in sizes.items():
+        if n is None:
+            continue
+        d = ds[split].shuffle(seed=args.seed)
+        extra = int(n * 1.1) + 1 if args.validate else n
+        ds[split] = d.select(range(min(extra, len(d))))
+
+    if args.validate:
+        ds = ds.filter(lambda ex: executes_ok(ex["code"]), num_proc=args.num_proc)
+
+    for split, n in sizes.items():
+        if n is not None and len(ds[split]) > n:
+            ds[split] = ds[split].select(range(n))
+
+    ds = DatasetDict({k: v.select_columns(["uid", "messages"]) for k, v in ds.items()})
+    os.makedirs(args.out, exist_ok=True)
     for split, d in ds.items():
         d.to_json(f"{args.out}/{split}.jsonl", force_ascii=False)
         print(split, len(d))
