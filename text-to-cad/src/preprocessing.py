@@ -5,7 +5,7 @@ Pasos:
   1. Limpia el código: quita la línea de export a STL y deja el sólido final en `result`.
   2. (Opcional) Valida ejecutando cada script con timeout y descarta los que fallan.
   3. Deduplica por código normalizado.
-  4. Filtra por longitud en tokens.
+  4. Filtra por longitud en tokens: prompt <= 384, respuesta <= 768 y total <= 2048.
   5. Convierte a formato `messages` (system / user / assistant), conserva el `uid` de cada pieza
      y guarda en JSONL.
   6. (Opcional) Muestrea n_train / n_val / n_test de cada split oficial (70/15/15 = 3500/750/750).
@@ -107,7 +107,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-1.7B")
     ap.add_argument("--out", default="data_sft")
-    ap.add_argument("--max_tokens", type=int, default=2048)
+    ap.add_argument(
+        "--max_tokens", type=int, default=2048, help="tope de prompt + respuesta"
+    )
+    # Topes elegidos con la distribución del dataset completo (tokenizador de Qwen3, prompt con la
+    # plantilla de chat): conservan ~92 % de cada split. La respuesta de referencia cabe con 33 %
+    # de holgura en max_new_tokens = 1024 de generate.py, y el tope del prompt deja fuera menos del 1 %.
+    ap.add_argument("--max_prompt_tokens", type=int, default=384)
+    ap.add_argument("--max_response_tokens", type=int, default=768)
     ap.add_argument(
         "--validate",
         action="store_true",
@@ -158,10 +165,29 @@ def main():
         # len() daría el número de claves. Se cuenta sobre el texto renderizado.
         text = tok.apply_chat_template(msgs, tokenize=False, enable_thinking=False)
         n_tok = len(tok(text, add_special_tokens=False)["input_ids"])
-        return {"messages": msgs, "n_tok": n_tok}
+        prompt = tok.apply_chat_template(
+            msgs[:2], tokenize=False, add_generation_prompt=True, enable_thinking=False
+        )
+        n_prompt = len(tok(prompt, add_special_tokens=False)["input_ids"])
+        n_resp = len(tok(ex["code"], add_special_tokens=False)["input_ids"])
+        return {
+            "messages": msgs,
+            "n_tok": n_tok,
+            "n_prompt": n_prompt,
+            "n_resp": n_resp,
+        }
 
     ds = ds.map(to_messages, num_proc=args.num_proc)
-    ds = ds.filter(lambda ex: ex["n_tok"] <= args.max_tokens)
+    antes = {k: len(v) for k, v in ds.items()}
+    ds = ds.filter(
+        lambda ex: (
+            ex["n_tok"] <= args.max_tokens
+            and ex["n_prompt"] <= args.max_prompt_tokens
+            and ex["n_resp"] <= args.max_response_tokens
+        )
+    )
+    for k, v in ds.items():
+        print(f"filtro de tokens {k}: {len(v)} de {antes[k]} ({len(v) / antes[k]:.1%})")
 
     # Muestreo por split. Con --validate se sobremuestrea un 10 % para reponer los que fallan,
     # así no hay que ejecutar los ~158k scripts.
@@ -180,7 +206,12 @@ def main():
         if n is not None and len(ds[split]) > n:
             ds[split] = ds[split].select(range(n))
 
-    ds = DatasetDict({k: v.select_columns(["uid", "messages"]) for k, v in ds.items()})
+    ds = DatasetDict(
+        {
+            k: v.select_columns(["uid", "n_prompt", "n_resp", "messages"])
+            for k, v in ds.items()
+        }
+    )
     os.makedirs(args.out, exist_ok=True)
     for split, d in ds.items():
         d.to_json(f"{args.out}/{split}.jsonl", force_ascii=False)
