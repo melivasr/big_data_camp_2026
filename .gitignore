@@ -21,3 +21,7 @@ slurm-*.out
 # Secrets and local tooling
 .env
 .claude/
+
+# text-to-cad: datos, STL, adaptadores y checkpoints (se generan en la A100)
+text-to-cad/data/
+text-to-cad/outputs/
