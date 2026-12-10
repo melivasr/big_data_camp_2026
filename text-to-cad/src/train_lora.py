@@ -111,7 +111,7 @@ def main():
         warmup_ratio=0.05,
         max_grad_norm=1.0,
         bf16=True,
-        logging_steps=max(1, eval_steps // 4),
+        logging_steps=1,  # cada iteración queda en log_history para auditarla
         eval_strategy="steps",
         eval_steps=eval_steps,
         save_strategy="steps",

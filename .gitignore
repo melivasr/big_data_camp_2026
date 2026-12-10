@@ -25,3 +25,4 @@ slurm-*.out
 # text-to-cad: datos, STL, adaptadores y checkpoints (se generan en la A100)
 text-to-cad/data/
 text-to-cad/outputs/
+text-to-cad/results/runs/*/*.jsonl

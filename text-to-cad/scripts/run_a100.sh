@@ -11,8 +11,11 @@ if [[ "${SMOKE:-0}" == "1" ]]; then
 else
   N_TRAIN=${N_TRAIN:-3500}; N_VAL=${N_VAL:-750}; N_TEST=${N_TEST:-750}; EPOCHS=${EPOCHS:-3}
 fi
+RUN_ID=${RUN_ID:-$(date +%Y%m%d-%H%M)$([[ "${SMOKE:-0}" == "1" ]] && echo -smoke)}
 mkdir -p ../results
 DUR=../results/duraciones.md
+DURCSV=../results/duraciones.csv
+echo "corrida,paso,segundos" > "$DURCSV"
 {
   echo "# Duraciones en la A100 ($(date '+%Y-%m-%d %H:%M'))"
   echo
@@ -29,6 +32,7 @@ paso() {  # paso "nombre" comando...
   "$@"
   local s=$(( $(date +%s) - t0 ))
   printf '| %s | %d min %02d s |\n' "$nombre" $((s / 60)) $((s % 60)) >> "$DUR"
+  printf '%s,"%s",%d\n' "$RUN_ID" "$nombre" "$s" >> "$DURCSV"
 }
 
 paso "1. Preprocesamiento" python preprocessing.py --model "$MODEL" --out ../data \
@@ -46,3 +50,11 @@ paso "7. Figuras" python figures.py
 echo >> "$DUR"
 echo "Estimación previa para el ajuste (tabla_modelos_vs_muestras.md, 1.7B): ~12 min con 5000 muestras y 2 épocas." >> "$DUR"
 cat "$DUR"
+
+# Archivar la corrida y regenerar los CSV de auditoría de todas las corridas
+printf '{"corrida": "%s", "modelo": "%s", "n_train": %s, "n_val": %s, "n_test": %s, "epocas": %s, "commit": "%s"}\n' \
+  "$RUN_ID" "$MODEL" "$N_TRAIN" "$N_VAL" "$N_TEST" "$EPOCHS" "$(git rev-parse --short HEAD)" > ../results/run.json
+mkdir -p "../results/runs/$RUN_ID"
+cp ../results/*.json ../results/*.csv ../results/*.md ../results/*.pdf ../results/*.png "../results/runs/$RUN_ID/" 2>/dev/null || true
+cp ../outputs/gen/*.jsonl "../results/runs/$RUN_ID/" 2>/dev/null || true
+python export_audit.py
