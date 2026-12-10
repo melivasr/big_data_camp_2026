@@ -1,0 +1,8 @@
+corrida,paso,segundos
+20261210-it3,"1. Preprocesamiento",10
+20261210-it3,"2. STL de referencia (test)",16
+20261210-it3,"3. Generación test, original",34
+20261210-it3,"4. Ajuste LoRA",217
+20261210-it3,"5. Generación test, LoRA",73
+20261210-it3,"6. Evaluación test (pareada)",32
+20261210-it3,"7. Figuras",2
