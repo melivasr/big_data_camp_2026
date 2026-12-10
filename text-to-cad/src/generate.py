@@ -33,7 +33,7 @@ def main():
     rows = load_split(args.split, args.data_dir)[: args.limit]
     tok = AutoTokenizer.from_pretrained(args.model, padding_side="left")
     model = AutoModelForCausalLM.from_pretrained(
-        args.model, torch_dtype=torch.bfloat16, device_map="cuda"
+        args.model, dtype=torch.bfloat16, device_map="cuda"
     )
     if args.adapter:
         from peft import PeftModel
