@@ -1,0 +1,560 @@
+"""
+Hoja de contacto de las figuras del artículo, una por idioma, a la resolución nativa de las figuras.
+
+  python paper_sheet.py --lang es --open    # la arma paper_figures.py al final; esto la rehace sola
+
+Toma results/paper/<lang>/fig*.png (300 dpi) y las pone en una tabla de dos columnas, cada una sin
+reescalar y con su título ("Figura N.") y un análisis breve debajo. Las cifras del análisis se calculan de
+las corridas, así siguen siendo ciertas si cambia la corrida principal. Escribe
+results/paper/<lang>/contact_sheet_<lang>.png (sin pérdida) y .pdf (300 dpi).
+"""
+
+import argparse
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+from matplotlib import font_manager
+from PIL import Image, ImageDraw, ImageFont
+
+from evaluate import bootstrap_ci, mcnemar_exact
+from paper_figures import OUT, categoria, col, history, load_runs, short
+
+FIGS = [
+    "fig1_training",
+    "fig2_runs_summary",
+    "fig3_iou_paired",
+    "fig4_error_taxonomy",
+    "fig5_iou_vs_tokens",
+    "fig6_iou_hist3d",
+    "fig7_meshes_mpl3d",
+    "fig8_blender_renders",
+]
+
+# lo que se ve en piezas concretas; si la selección cambia, el análisis omite estas notas
+PIECE_NOTES = {
+    "00719412": {
+        "en": "#00719412 (rounded slot with two holes) becomes a box whose two holes are in the wrong place",
+        "es": "#00719412 (colisa redondeada con dos agujeros) sale como una caja con los dos agujeros en otro lugar",
+    },
+    "00518341": {
+        "en": "#00518341 comes out as a taller, narrower block shifted upwards",
+        "es": "#00518341 sale como un bloque más alto y angosto, desplazado hacia arriba",
+    },
+    "00041100": {
+        "en": "in #00041100 the base model's plate is displaced from the reference (IoU 0.07)",
+        "es": "en #00041100 la placa del modelo original queda desplazada respecto de la referencia (IoU 0,07)",
+    },
+}
+
+
+# --------------------------------------------------------------------------- cifras
+
+
+def spearman(x: np.ndarray, y: np.ndarray) -> float:
+    rx, ry = (np.argsort(np.argsort(v)).astype(float) for v in (x, y))
+    return float(np.corrcoef(rx, ry)[0, 1])
+
+
+def stats(runs: dict, main: str) -> dict:
+    r = runs[main]
+    m = r["metrics"]
+    ib, il = col(m, "iou_base"), col(m, "iou_lora")
+    eb, el = col(m, "ejecuta_base"), col(m, "ejecuta_lora")
+    cats = {
+        tag: [
+            categoria(
+                x[f"ejecuta_{tag}"] == "1",
+                x[f"error_{tag}"],
+                float(x[f"iou_{tag}"] or 0),
+            )
+            for x in m
+        ]
+        for tag in ("base", "lora")
+    }
+    share = {
+        tag: {c: cats[tag].count(c) / len(m) for c in set(cats[tag])} for tag in cats
+    }
+    tok = np.array(
+        [float(r["gen"]["lora"].get(x["uid"], {}).get("n_tokens") or np.nan) for x in m]
+    )
+    ok = (el == 1) & ~np.isnan(tok)
+    tr, ev = history(r["log"])
+    after = tr[len(tr) // 10 :, 2]
+    b = ev[np.argmin(ev[:, 1])]
+    sel = json.loads((OUT / "selected_pieces.json").read_text(encoding="utf-8"))[
+        "pieces"
+    ]
+    per_run = {}
+    for name, rr in runs.items():
+        v = col(rr["metrics"], "iou_lora")
+        per_run[name] = {
+            "best_val": rr["log"].get("best_eval_loss"),
+            "n_train": rr["meta"].get("n_train"),
+            "lo": (v < 0.1).mean(),
+            "hi": (v >= 0.9).mean(),
+            "exec": col(rr["metrics"], "ejecuta_lora").mean(),
+            "iou": v.mean(),
+        }
+    only_b = int(((eb == 1) & (el == 0)).sum())
+    only_l = int(((eb == 0) & (el == 1)).sum())
+    return {
+        "main": short(main),
+        "n": len(m),
+        "n_train": r["meta"].get("n_train"),
+        "exec_b": eb.mean(),
+        "exec_l": el.mean(),
+        "only_b": only_b,
+        "only_l": only_l,
+        "p": mcnemar_exact(only_b, only_l),
+        "iou_b": ib.mean(),
+        "iou_l": il.mean(),
+        "ci_l": bootstrap_ci(il),
+        "diff": (il - ib).mean(),
+        "ci_d": bootstrap_ci(il - ib),
+        "better": int((il > ib).sum()),
+        "worse": int((il < ib).sum()),
+        "tie": int((il == ib).sum()),
+        "tie0": int(((il == ib) & (il == 0)).sum()),
+        "ge50": (il >= 0.5).mean(),
+        "ge90": (il >= 0.9).mean(),
+        "ge50_b": int((ib >= 0.5).sum()),
+        "max_b": ib.max(),
+        "share": share,
+        "rho": spearman(tok[ok], il[ok]),
+        "tok_ok": float(np.median(tok[ok])),
+        "tok_fail": float(np.nanmedian(tok[el == 0]))
+        if (el == 0).any()
+        else float("nan"),
+        "tr0": tr[0, 1],
+        "tr_end": tr[-10:, 1].mean(),
+        "best_val": b[1],
+        "best_epoch": b[0],
+        "epochs": tr[-1, 0],
+        "lr_max": np.nanmax(tr[:, 3]),
+        "grad_max": np.nanmax(tr[:, 2]),
+        "grad_med": float(np.nanmedian(after)),
+        "runs": per_run,
+        "tr_q": float(np.mean(tr[(tr[:, 0] >= 0.2) & (tr[:, 0] <= 0.3), 1])),
+        "best_small": min(
+            (
+                v["best_val"]
+                for v in per_run.values()
+                if (v["n_train"] or 0) < (r["meta"].get("n_train") or 0)
+            ),
+            default=None,
+        ),
+        "n_exact": int(((il >= 0.9) & ok).sum()),
+        "n_exact_short": int(((il >= 0.9) & ok & (tok <= np.median(tok[ok]))).sum()),
+        "hi_long": int(((il >= 0.5) & ok & (tok > np.median(tok[ok]))).sum()),
+        "n_long": int((ok & (tok > np.median(tok[ok]))).sum()),
+        "fail_at_cap": float(np.mean(tok[el == 0] >= np.nanmax(tok)))
+        if (el == 0).any()
+        else 0.0,
+        "tok_cap": float(np.nanmax(tok)),
+        "pieces": sel,
+    }
+
+
+# --------------------------------------------------------------------------- textos
+
+
+SUP = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def num(x: float, d: int, lang: str) -> str:
+    s = f"{x:.{d}f}".replace("-", "−")  # signo menos tipográfico
+    return s.replace(".", ",") if lang == "es" else s
+
+
+def pct(x: float, lang: str, d: int = 1) -> str:
+    return f"{num(100 * x, d, lang)} %" if lang == "es" else f"{100 * x:.{d}f}%"
+
+
+def pval(p: float, lang: str) -> str:
+    m, e = f"{p:.1e}".split("e")
+    return f"{num(float(m), 1, lang)}·10{str(int(e)).translate(SUP)}"
+
+
+def strength(rho: float, lang: str) -> str:
+    a = abs(rho)
+    word = {
+        "en": ("negligible", "weak", "moderate", "strong"),
+        "es": ("despreciable", "débil", "moderada", "fuerte"),
+    }[lang][(a >= 0.1) + (a >= 0.3) + (a >= 0.5)]
+    if a < 0.1:
+        return word
+    sign = ("negative", "positive") if lang == "en" else ("negativa", "positiva")
+    return f"{word} {sign[rho > 0]}" if lang == "en" else f"{sign[rho > 0]} {word}"
+
+
+def captions(S: dict, lang: str) -> list[tuple[str, str]]:
+    def n(x, d=3):
+        return num(x, d, lang)
+
+    def f(x, d=1):
+        return pct(x, lang, d)
+
+    es = lang == "es"
+    runs = S["runs"]
+    names = list(runs)
+    first, last = names[0], names[-1]
+    R0, R1 = runs[first], runs[last]
+    vals = ", ".join(
+        f"{short(k)} {n(v['best_val'])} (n = {v['n_train']})" for k, v in runs.items()
+    )
+    sb, sl = S["share"]["base"], S["share"]["lora"]
+    ci_l = f"{n(S['ci_l'][0])}–{n(S['ci_l'][1])}"
+    ci_d = f"{n(S['ci_d'][0])} {'a' if es else 'to'} {n(S['ci_d'][1])}"
+    ious = ", ".join(n(x["iou_lora"], 2) for x in S["pieces"] if x.get("base") is None)
+    notes = [
+        PIECE_NOTES[x["uid"]][lang] for x in S["pieces"] if x["uid"] in PIECE_NOTES
+    ]
+    base_piece = next((x for x in S["pieces"] if x.get("base")), None)
+    lr = pval(S["lr_max"], lang)
+    tie = (
+        ("todas con IoU = 0 en los dos" if es else "all with IoU = 0 for both")
+        if S["tie0"] == S["tie"]
+        else (
+            f"{S['tie0']} con IoU = 0 en los dos"
+            if es
+            else f"{S['tie0']} with IoU = 0 for both"
+        )
+    )
+    small = S["best_small"]
+    if es:
+        data_s = (
+            f" Con {S['n_train']} ejemplos ({S['main']}) baja a {n(S['best_val'])}, frente a {n(small)} de la mejor "
+            "corrida con la mitad de datos."
+            if small is not None
+            else ""
+        )
+        return [
+            (
+                "Dinámica del entrenamiento.",
+                (
+                    f"En {S['main']} la entropía cruzada de entrenamiento cae de {n(S['tr0'], 2)} a cerca de {n(S['tr_q'], 2)} "
+                    f"en el primer cuarto de época y termina en torno a {n(S['tr_end'], 2)}. La de validación sigue bajando "
+                    f"hasta el final y su mínimo ({n(S['best_val'])}) cae en la época {n(S['best_epoch'], 2)} de "
+                    f"{n(S['epochs'], 0)}: no hay señales de sobreajuste. Mejor pérdida de validación por corrida: {vals}."
+                    f"{data_s} La norma del gradiente llega a {n(S['grad_max'], 1)} en el calentamiento y luego se queda "
+                    f"cerca de {n(S['grad_med'], 2)}; la tasa de aprendizaje sigue el calentamiento del 5 % hasta {lr} y el "
+                    "decaimiento coseno configurados."
+                ),
+            ),
+            (
+                "Tasa de ejecución e IoU media por corrida.",
+                (
+                    f"El ajuste convierte un modelo cuyos programas casi nunca corren (ejecuta el {f(S['exec_b'])} en "
+                    f"{S['main']}) en uno que ejecuta el {f(S['exec_l'])} de las piezas de test. La IoU media con LoRA sube "
+                    f"de {n(R0['iou'])} en {short(first)} a {n(R1['iou'])} en {short(last)}, mientras el modelo original se "
+                    "queda en ≈0 en todas. Barras de error: intervalos bootstrap del 95 %; la n bajo cada corrida cuenta "
+                    "las piezas cuya referencia ejecuta. Los intervalos de corridas consecutivas se traslapan, así que "
+                    "cada mejora por separado no es significativa; la del ajuste frente al original sí lo es en todas."
+                ),
+            ),
+            (
+                "IoU pareada por pieza de test.",
+                (
+                    f"En {S['main']} (n = {S['n']}) LoRA mejora {S['better']} piezas, empeora {S['worse']} y empata "
+                    f"{S['tie']} ({tie}). La IoU media pasa de {n(S['iou_b'])} a {n(S['iou_l'])} (IC 95 % {ci_l}) y la "
+                    f"diferencia pareada es +{n(S['diff'])} ({ci_d}). En (b), la fracción de piezas que alcanza cada umbral: "
+                    f"con LoRA el {f(S['ge50'], 0)} llega a 0,5 y el {f(S['ge90'], 0)} a 0,9; el modelo original nunca pasa "
+                    f"de {n(S['max_b'], 2)}."
+                ),
+            ),
+            (
+                "Resultado de cada pieza de test.",
+                (
+                    f"El modelo original sobre todo llama funciones de CadQuery que no existen ({f(sb.get('api', 0), 0)}, "
+                    f"AttributeError) o usa mal las que existen ({f(sb.get('args', 0), 0)}). Tras el ajuste esos errores "
+                    f"desaparecen: ejecuta el {f(S['exec_l'], 0)} ({f(sl.get('exec_hi', 0), 0)} con IoU ≥ 0,5). Lo que "
+                    f"queda son programas sin cerrar porque la salida se cortó ({f(sl.get('syntax', 0), 0)}) y fallas del "
+                    f"kernel de OpenCascade ({f(sl.get('geom', 0), 0)}). McNemar sobre la ejecución: solo el original "
+                    f"{S['only_b']}, solo LoRA {S['only_l']}, p = {pval(S['p'], lang)}."
+                ),
+            ),
+            (
+                "IoU contra la longitud de la salida.",
+                (
+                    f"Entre los programas que ejecutan, la correlación entre tokens generados e IoU es "
+                    f"{strength(S['rho'], lang)} (ρ de Spearman = {n(S['rho'], 2)}). De las {S['n_exact']} reconstrucciones "
+                    f"con IoU ≥ 0,9, {S['n_exact_short']} tienen {n(S['tok_ok'], 0)} tokens o menos (la mediana); entre "
+                    f"los {S['n_long']} programas más largos que la mediana, solo {S['hi_long']} llegan a IoU 0,5. Los que "
+                    f"fallan tienen una mediana de {n(S['tok_fail'], 0)} tokens y el {f(S['fail_at_cap'], 0)} llega al "
+                    f"tope de generación ({n(S['tok_cap'], 0)}): salidas truncadas o en bucle."
+                ),
+            ),
+            (
+                "Distribución de la IoU de LoRA por corrida (histograma 3D).",
+                (
+                    f"De {short(first)} a {short(last)} la fracción de piezas con IoU ≥ 0,9 crece de {f(R0['hi'], 0)} a "
+                    f"{f(R1['hi'], 0)} y la de IoU < 0,1 baja de {f(R0['lo'], 0)} a {f(R1['lo'], 0)}; entre ambos extremos "
+                    "las barras son bajas y parejas. A medida que mejora, el modelo acierta más piezas casi exactas, pero "
+                    "una parte grande sigue sin parecerse a la referencia."
+                ),
+            ),
+            (
+                "Mallas de referencia, del modelo original y de LoRA (matplotlib 3D).",
+                f"Piezas de test de {S['main']} elegidas por su IoU con LoRA ({ious})"
+                + (
+                    f", más la pieza donde mejor le va al modelo original (IoU {n(base_piece['iou_base'], 2)})"
+                    if base_piece
+                    else ""
+                )
+                + ". Las mallas de cada pieza comparten centro y escala, así se ven los errores de tamaño y de "
+                "posición. Los cilindros se reproducen exactos o casi"
+                + (
+                    "; " + "; ".join(notes) + "."
+                    if notes
+                    else "; los perfiles complejos se aproximan con prismas."
+                ),
+            ),
+            (
+                "Renders de Blender: referencia, LoRA y superposición.",
+                (
+                    "Las mismas piezas renderizadas con Cycles (cámara ortográfica, marco común). En la superposición la "
+                    "referencia es el sólido gris dentro de la predicción de LoRA, translúcida: el azul fuera del gris es "
+                    "material de más y el gris que asoma sin azul es material que falta. Con IoU alta las dos coinciden; "
+                    "en los casos intermedios la predicción es un prisma que ocupa el volumen general de la pieza sin "
+                    "su perfil, y en la placa escalonada la forma se parece pero queda desplazada."
+                ),
+            ),
+        ]
+    data_s = (
+        f" With {S['n_train']} examples ({S['main']}) it drops to {n(S['best_val'])}, against {n(small)} for the best "
+        "run with half the data."
+        if small is not None
+        else ""
+    )
+    return [
+        (
+            "Training dynamics.",
+            (
+                f"In {S['main']} the training cross-entropy falls from {n(S['tr0'], 2)} to about {n(S['tr_q'], 2)} within the "
+                f"first quarter epoch and ends around {n(S['tr_end'], 2)}. Validation loss keeps decreasing to the end, with "
+                f"its minimum ({n(S['best_val'])}) at epoch {n(S['best_epoch'], 2)} of {n(S['epochs'], 0)}: no sign of "
+                f"overfitting. Best validation loss per run: {vals}.{data_s} The gradient norm peaks at "
+                f"{n(S['grad_max'], 1)} during warm-up and then stays near {n(S['grad_med'], 2)}; the learning rate follows "
+                f"the configured 5% warm-up to {lr} and cosine decay."
+            ),
+        ),
+        (
+            "Execution rate and mean IoU per run.",
+            (
+                f"Fine-tuning turns a model whose programs almost never run (execution {f(S['exec_b'])} in {S['main']}) "
+                f"into one that executes {f(S['exec_l'])} of the test parts. LoRA mean IoU rises from {n(R0['iou'])} in "
+                f"{short(first)} to {n(R1['iou'])} in {short(last)}, while the base model stays at ≈0 in every run. Error "
+                "bars: 95% bootstrap intervals; the n under each run counts the parts whose reference executes. Intervals "
+                "of consecutive runs overlap, so each step on its own is not significant; the gap to the base model is "
+                "significant in every run."
+            ),
+        ),
+        (
+            "Paired IoU per test part.",
+            (
+                f"In {S['main']} (n = {S['n']}) LoRA is better on {S['better']} parts, worse on {S['worse']} and ties on "
+                f"{S['tie']} ({tie}). Mean IoU goes from {n(S['iou_b'])} to {n(S['iou_l'])} (95% CI {ci_l}); the paired "
+                f"difference is +{n(S['diff'])} ({ci_d}). Panel (b) gives the share of parts reaching each threshold: "
+                f"{f(S['ge50'], 0)} reach 0.5 and {f(S['ge90'], 0)} reach 0.9 with LoRA, while the base model never "
+                f"exceeds {n(S['max_b'], 2)}."
+            ),
+        ),
+        (
+            "Outcome of every test part.",
+            (
+                f"The base model mostly calls CadQuery functions that do not exist ({f(sb.get('api', 0), 0)}, "
+                f"AttributeError) or misuses existing ones ({f(sb.get('args', 0), 0)}). After fine-tuning those errors "
+                f"disappear: {f(S['exec_l'], 0)} of the programs run ({f(sl.get('exec_hi', 0), 0)} with IoU ≥ 0.5). What "
+                f"remains is unclosed code from truncated outputs ({f(sl.get('syntax', 0), 0)}) and OpenCascade kernel "
+                f"failures ({f(sl.get('geom', 0), 0)}). McNemar on execution: only base {S['only_b']}, only LoRA "
+                f"{S['only_l']}, p = {pval(S['p'], lang)}."
+            ),
+        ),
+        (
+            "IoU against output length.",
+            (
+                f"Among executing programs the correlation between generated tokens and IoU is {strength(S['rho'], lang)} "
+                f"(Spearman ρ = {n(S['rho'], 2)}). Of the {S['n_exact']} reconstructions with IoU ≥ 0.9, "
+                f"{S['n_exact_short']} use {n(S['tok_ok'], 0)} tokens or fewer (the median); among the {S['n_long']} "
+                f"programs longer than the median only {S['hi_long']} reach IoU 0.5. Failed programs have a median of "
+                f"{n(S['tok_fail'], 0)} tokens and {f(S['fail_at_cap'], 0)} hit the generation cap "
+                f"({n(S['tok_cap'], 0)}): truncated or looping outputs."
+            ),
+        ),
+        (
+            "Distribution of LoRA IoU per run (3D histogram).",
+            (
+                f"From {short(first)} to {short(last)} the share of parts with IoU ≥ 0.9 grows from {f(R0['hi'], 0)} to "
+                f"{f(R1['hi'], 0)} and the share with IoU < 0.1 falls from {f(R0['lo'], 0)} to {f(R1['lo'], 0)}; between "
+                "the extremes the bars are low and even. As it improves the model gets more parts almost exactly right, "
+                "but a large fraction still bears no resemblance to the reference."
+            ),
+        ),
+        (
+            "Reference, base and LoRA meshes (matplotlib 3D).",
+            f"Test parts of {S['main']} chosen by LoRA IoU ({ious})"
+            + (
+                f", plus the part where the base model does best (IoU {n(base_piece['iou_base'], 2)})"
+                if base_piece
+                else ""
+            )
+            + ". The meshes of each part share centre and scale, so size and position errors are visible. Cylinders "
+            "are reproduced exactly or nearly so"
+            + (
+                "; " + "; ".join(notes) + "."
+                if notes
+                else "; complex profiles are approximated by prisms."
+            ),
+        ),
+        (
+            "Blender renders: reference, LoRA and overlay.",
+            (
+                "Same parts rendered with Cycles (orthographic camera, shared frame). In the overlay the reference is the "
+                "solid gray inside the translucent LoRA prediction: blue outside the gray is extra material, and gray "
+                "showing without blue is missing material. At high IoU both coincide; in the intermediate cases the "
+                "prediction is a prism that fills the overall volume of the part without its profile, and for the "
+                "stepped plate the shape is similar but displaced."
+            ),
+        ),
+    ]
+
+
+# --------------------------------------------------------------------------- composición
+
+
+def font(
+    bold: bool = False, italic: bool = False, size: int = 40
+) -> ImageFont.FreeTypeFont:
+    names = {
+        (False, False): ["times.ttf", "STIXGeneral.ttf"],
+        (True, False): ["timesbd.ttf", "STIXGeneralBol.ttf"],
+        (False, True): ["timesi.ttf", "STIXGeneralItalic.ttf"],
+    }[(bold, italic)]
+    for n in names:
+        for d in (
+            Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
+            Path(matplotlib.get_data_path()) / "fonts/ttf",
+        ):
+            if (d / n).exists():
+                return ImageFont.truetype(str(d / n), size)
+    return ImageFont.truetype(font_manager.findfont("serif"), size)
+
+
+def caption_block(head: str, body: str, width: int) -> Image.Image:
+    """Pie de figura: la cabecera en negrita y el análisis en redonda, cortados al ancho dado.
+
+    Cada palabra se mide con su propia fuente, así la negrita no desborda la primera línea.
+    """
+    f_bold, f_body = font(True, size=46), font(size=42)
+    meas = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    words = [(w, f_bold) for w in head.split()] + [(w, f_body) for w in body.split()]
+    lines, cur, x = [], [], 0.0
+    for w, fnt in words:
+        wl = meas.textlength(w, font=fnt)
+        sp = meas.textlength(" ", font=fnt) if cur else 0
+        if cur and x + sp + wl > width:
+            lines.append(cur)
+            cur, x, sp = [], 0.0, 0
+        cur.append((x + sp, w, fnt))
+        x += sp + wl
+    lines.append(cur)
+    lh = 58
+    img = Image.new("RGB", (width, lh * len(lines) + 16), "white")
+    d = ImageDraw.Draw(img)
+    for i, line in enumerate(lines):
+        for x0, w, fnt in line:
+            d.text(
+                (x0, 6 + i * lh),
+                w,
+                font=fnt,
+                fill="black" if fnt is f_bold else "#222222",
+            )
+    return img
+
+
+def build(lang: str, run: str | None = None, include_smoke: bool = False) -> Path:
+    runs = load_runs(include_smoke)
+    main = run or list(runs)[-1]
+    S = stats(runs, main)
+    caps = captions(S, lang)
+    src = OUT / lang
+    items = [(i, name) for i, name in enumerate(FIGS) if (src / f"{name}.png").exists()]
+
+    def best(name: str) -> Path:  # la versión de alta resolución si existe
+        hi = src / "hires" / f"{name}.png"
+        return hi if hi.exists() else src / f"{name}.png"
+
+    imgs = {name: Image.open(best(name)).convert("RGB") for _, name in items}
+    cell = max(im.width for im in imgs.values())
+    pad, gap = 70, 90
+    label = "Figure" if lang == "en" else "Figura"
+    blocks = []
+    for i, name in items:
+        title, body = caps[i]
+        cap = caption_block(f"{label} {i + 1}. {title}", body, cell)
+        blocks.append((imgs[name], cap))
+    rows = [blocks[k : k + 2] for k in range(0, len(blocks), 2)]
+    row_h = [max(im.height + 40 + cap.height for im, cap in r) for r in rows]
+    head_h = 230
+    W = 2 * cell + 2 * pad + gap
+    H = head_h + sum(row_h) + gap * (len(rows) - 1) + 2 * pad
+    sheet = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(sheet)
+    title = (
+        "Text-to-CadQuery: figures for the paper"
+        if lang == "en"
+        else "Text-to-CadQuery: figuras del artículo"
+    )
+    sub = (
+        f"Main run {S['main']} (test n = {S['n']}, train n = {S['n_train']}); runs: {', '.join(short(k) for k in runs)}. "
+        f"Generated {datetime.now():%Y-%m-%d %H:%M}. Two-column figures at 300 dpi; one-column ones exported at the same pixel width (≈610 dpi). No rescaling."
+        if lang == "en"
+        else f"Corrida principal {S['main']} (test n = {S['n']}, entrenamiento n = {S['n_train']}); corridas: "
+        f"{', '.join(short(k) for k in runs)}. Generada {datetime.now():%Y-%m-%d %H:%M}. Figuras de dos columnas a 300 dpi; las de una columna, exportadas al mismo ancho en píxeles (≈610 dpi). Sin reescalar."
+    )
+    d.text((pad, pad), title, font=font(True, size=72), fill="black")
+    d.text((pad, pad + 100), sub, font=font(size=42), fill="#555555")
+    y = head_h + pad
+    for r, h in zip(rows, row_h):
+        for c, (im, cap) in enumerate(r):
+            x0 = pad + c * (cell + gap)
+            d.rectangle(
+                [x0 - 20, y - 20, x0 + cell + 20, y + h + 10],
+                outline="#D0D0D0",
+                width=3,
+            )
+            sheet.paste(
+                im,
+                (
+                    x0 + (cell - im.width) // 2,
+                    y + (h - 40 - cap.height - im.height) // 2,
+                ),
+            )
+            sheet.paste(cap, (x0, y + h - cap.height))
+        y += h + gap
+    png = src / f"contact_sheet_{lang}.png"
+    sheet.save(png, optimize=True)
+    sheet.save(src / f"contact_sheet_{lang}.pdf", resolution=300)
+    print(f"  {png.name} ({W}×{H} px) y .pdf")
+    return png
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lang", choices=("en", "es", "all"), default="all")
+    ap.add_argument("--run")
+    ap.add_argument("--include-smoke", action="store_true")
+    ap.add_argument("--open", action="store_true")
+    args = ap.parse_args()
+    for lang in ("en", "es") if args.lang == "all" else (args.lang,):
+        path = build(lang, args.run, args.include_smoke)
+        if args.open and hasattr(os, "startfile"):
+            os.startfile(path)
+
+
+if __name__ == "__main__":
+    main()

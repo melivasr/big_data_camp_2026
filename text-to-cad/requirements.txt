@@ -8,3 +8,4 @@ datasets>=3.0
 cadquery>=2.4
 numpy>=1.26
 matplotlib>=3.8
+trimesh>=4.0  # mallas STL para paper_figures.py
