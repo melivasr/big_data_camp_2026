@@ -279,9 +279,9 @@ result = part\_1};
 \end{frame}
 
 % ================================================================== 7. Resultados
-\begin{frame}{Resultados de prueba}
+\begin{frame}{Métrica de evaluación: IoU}
 \begin{columns}[T]
-\column{0.46\textwidth}
+\column{0.44\textwidth}
 \centering
 \begin{tikzpicture}[scale=0.92, every node/.style={transform shape}]
   \node[font=\large] at (-0.15,0) {\textsf{IoU}\;=};
@@ -306,10 +306,50 @@ result = part\_1};
   \node[anchor=west,font=\footnotesize,text=gris] at (3.75,-1.84) {1 = idénticas};
 \end{tikzpicture}
 
-\vspace{-3mm}
+\vspace{3mm}
+\small
+\[
+\mathsf{IoU}(A,B)=\frac{V(A\cap B)}{V(A)+V(B)-V(A\cap B)}
+\]
+\raggedright\footnotesize
+\begin{itemize}
+\item $V$: volumen \alert{exacto} por booleanas de sólidos (OpenCascade), sin voxelizar.
+\item Código que no ejecuta: IoU $=0$.
+\end{itemize}
+\column{0.53\textwidth}
+\textbf{IoU máxima sobre movimientos rígidos}\\[1mm]
+\footnotesize El texto casi nunca da la pose; se alinea $A$ (generada) con $B$ (referencia):
 \begin{table}
-\caption{Original y ajustado, 50 piezas de prueba}
+\caption{Variantes de IoU}
 \footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Variante & Transformación de $A$ \\
+\midrule
+Directa & ninguna \\
+Centrada & $A-\mathbf{c}_A+\mathbf{c}_B$ \\
+De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_B,\,B\big)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{-3mm}
+\begin{itemize}\footnotesize
+\item $\mathbf{c}$: centro de la caja envolvente.
+\item $O\subset SO(3)$: \alert{24 rotaciones propias del cubo}; sin reflexiones (conserva la quiralidad).
+\item Tolerancias: dimensiones $\pm$5\,\%, volumen $\pm$10\,\%, centro $<$5\,\% de la diagonal.
+\item 30 piezas nunca vistas: IoU 0.27 $\rightarrow$ \alert{0.40} de forma.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ================================================================== 8. Resultados
+\begin{frame}{Resultados de prueba}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\vspace{4mm}
+\begin{table}
+\caption{Modelo original y ajustado sobre 50 piezas de prueba}
+\small
 \begin{tabular}{@{}lccc@{}}
 \toprule
 Modelo & Muestras & Ejecuta & IoU \\
@@ -321,15 +361,15 @@ Ajustado & 3\,500 & 88\,\% & 0.54 \\
 \bottomrule
 \end{tabular}
 \end{table}
-\column{0.5\textwidth}
-\centering
-\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
-{\footnotesize\color{gris}Referencia · ajustado · superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
-\begin{itemize}\footnotesize
+\begin{itemize}\small
 \item IC 95\,\% del mejor (bootstrap \cite{efron1979}): 0.50--0.73.
 \item Comparable a \cite{xie2026} (0.59, Qwen2.5-0.5B, otro test).
 \item Falla en piezas largas o repetitivas.
 \end{itemize}
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
+{\footnotesize\color{gris}Referencia · ajustado · superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
 \end{columns}
 \end{frame}
 
