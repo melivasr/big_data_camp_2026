@@ -283,6 +283,7 @@ result = part\_1};
 \begin{columns}[T]
 \column{0.44\textwidth}
 \centering
+\vspace{7mm}
 \begin{tikzpicture}[scale=0.92, every node/.style={transform shape}]
   \node[font=\large] at (-0.15,0) {\textsf{IoU}\;=};
   % numerador: intersección (las piezas en línea punteada como contexto)
@@ -306,16 +307,12 @@ result = part\_1};
   \node[anchor=west,font=\footnotesize,text=gris] at (3.75,-1.84) {1 = idénticas};
 \end{tikzpicture}
 
-\vspace{3mm}
-\small
+\vspace{4mm}
+\normalsize
 \[
 \mathsf{IoU}(A,B)=\frac{V(A\cap B)}{V(A)+V(B)-V(A\cap B)}
 \]
-\raggedright\footnotesize
-\begin{itemize}
-\item $V$: volumen \alert{exacto} por booleanas de sólidos (OpenCascade), sin voxelizar.
-\item Código que no ejecuta: IoU $=0$.
-\end{itemize}
+
 \column{0.53\textwidth}
 \textbf{IoU máxima sobre movimientos rígidos}\\[1mm]
 \footnotesize El texto casi nunca da la pose; se alinea $A$ (generada) con $B$ (referencia):
