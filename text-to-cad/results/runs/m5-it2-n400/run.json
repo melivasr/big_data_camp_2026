@@ -1,0 +1,1 @@
+{"corrida": "m5-it2-n400", "modelo": "Qwen/Qwen3-1.7B", "n_train": 400, "n_val": 50, "n_test": 50, "epocas": 2, "commit": "51ae78b", "hardware": "Apple M5, 16 GB", "backend": "mlx-lm 0.32.2 (LoRA r16, lote 2x8)", "nota": "réplica de 20261210-it2 en la Mac M5; evaluador sin reparación de sólidos (commit 51ae78b)"}
