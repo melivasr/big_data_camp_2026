@@ -1,0 +1,11 @@
+uid,ejecuta_base,iou_base,error_base,ejecuta_lora,iou_lora,error_lora
+00739262,0,0.0,"ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",0,0.0,AttributeError: 'Workplane' object has no attribute 'scale'
+00670180,0,0.0,"SyntaxError: invalid syntax (<string>, line 1)",0,0.0,"SyntaxError: '(' was never closed (<string>, line 4)"
+00650988,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',0,0.0,"ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']"
+00865943,0,0.0,TypeError: 'float' object is not subscriptable,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis'
+00494016,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatShaded',0,0.0,"SyntaxError: '(' was never closed (<string>, line 46)"
+00129658,0,0.0,AttributeError: module 'cadquery' has no attribute 'Circle',0,0.0,AttributeError: module 'cadquery' has no attribute 'Circle'
+00546750,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys'
+00270779,1,0.1580387205387205,,0,0.0,TypeError: Workplane.rotate() missing 2 required positional arguments: 'axisEndPoint' and 'angleDegrees'
+00136609,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatness',0,0.0,ValueError: No pending wires present
+00007528,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',0,0.0,AttributeError: 'Workplane' object has no attribute 'basis'

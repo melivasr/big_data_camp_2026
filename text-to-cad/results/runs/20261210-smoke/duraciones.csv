@@ -1,0 +1,11 @@
+corrida,paso,segundos
+20261210-smoke,"1. Preprocesamiento",12
+20261210-smoke,"2a. STL de referencia (test)",4
+20261210-smoke,"2b. STL de referencia (val)",4
+20261210-smoke,"3. Generación test, original",47
+20261210-smoke,"4. Ajuste LoRA",26
+20261210-smoke,"5a. Generación test, LoRA",38
+20261210-smoke,"5b. Generación val, LoRA",17
+20261210-smoke,"6a. Evaluación test (pareada)",8
+20261210-smoke,"6b. Evaluación val (LoRA)",4
+20261210-smoke,"7. Figuras",2

@@ -88,6 +88,10 @@ def _solid(code: str):
     r = ns["result"]
     if isinstance(r, cq.Workplane):
         r = r.findSolid()  # junta todos los sólidos de la pila
+    if r is not None and not r.isValid():
+        # Repara tolerancias, caras mal orientadas y aristas sueltas (ShapeFix de OCC) antes de
+        # descartarlo: muchas piezas generadas tienen la forma correcta pero fallan esta revisión.
+        r = r.fix()
     if r is None or not r.isValid():
         raise ValueError("sólido inválido")
     if r.Volume() <= 1e-9:

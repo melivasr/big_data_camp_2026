@@ -16,6 +16,9 @@ else
 fi
 RUN_ID=${RUN_ID:-$(date +%Y%m%d-%H%M)$([[ "${SMOKE:-0}" == "1" ]] && echo -smoke)}
 mkdir -p ../results
+# La IoU se calcula solo en test (val sirve para la pérdida de validación del ajuste). Se borran
+# las salidas de val de corridas anteriores para que no se archiven en esta.
+rm -f ../results/metrics_val.csv ../results/resumen_val.md ../outputs/gen/val_*.jsonl
 DUR=../results/duraciones.md
 DURCSV=../results/duraciones.csv
 echo "corrida,paso,segundos" > "$DURCSV"
@@ -40,15 +43,14 @@ paso() {  # paso "nombre" comando...
 
 paso "1. Preprocesamiento" python preprocessing.py --model "$MODEL" --out ../data \
   --n_train "$N_TRAIN" --n_val "$N_VAL" --n_test "$N_TEST"
-paso "2a. STL de referencia (test)" python make_gt_stl.py --split test
-paso "2b. STL de referencia (val)" python make_gt_stl.py --split val
-paso "3. Generación test, original" python generate.py --model "$MODEL" --split test --tag base
+paso "2. STL de referencia (test)" python make_gt_stl.py --split test
+paso "3. Generación test, original" python generate.py --model "$MODEL" --split test --tag base \
+  --batch_size "${GEN_BATCH:-16}" --repetition_penalty "${REP_PENALTY:-1.05}"
 paso "4. Ajuste LoRA" python train_lora.py --model "$MODEL" --epochs "$EPOCHS" \
   --lr "${LR:-2e-4}" --batch_size "${BATCH:-4}" --grad_accum "${ACCUM:-4}" --rank "${RANK:-16}"
-paso "5a. Generación test, LoRA" python generate.py --model "$MODEL" --split test --tag lora --adapter ../outputs/lora
-paso "5b. Generación val, LoRA" python generate.py --model "$MODEL" --split val --tag lora --adapter ../outputs/lora
-paso "6a. Evaluación test (pareada)" python evaluate.py --split test --tags base lora
-paso "6b. Evaluación val (LoRA)" python evaluate.py --split val --tags lora
+paso "5. Generación test, LoRA" python generate.py --model "$MODEL" --split test --tag lora --adapter ../outputs/lora \
+  --batch_size "${GEN_BATCH:-16}" --repetition_penalty "${REP_PENALTY:-1.05}"
+paso "6. Evaluación test (pareada)" python evaluate.py --split test --tags base lora
 paso "7. Figuras" python figures.py
 
 echo >> "$DUR"
