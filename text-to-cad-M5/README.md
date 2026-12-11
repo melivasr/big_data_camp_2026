@@ -8,6 +8,12 @@ A100 está en `text-to-cad/`.
 **Pregunta:** ¿un Qwen3-1.7B ajustado con una parte del dataset Text-to-CadQuery genera piezas CAD
 mejores que el modelo original, comparando sobre las mismas piezas?
 
+> **Réplica del experimento de la A100:** [`replica_a100/`](replica_a100/README.md) repite en el M5 la
+> corrida `20261210-it2` de `text-to-cad` con los mismos datos y los mismos hiperparámetros. Da el mismo
+> IoU (0.319 contra 0.320) en unas 4 veces más tiempo de ajuste. Con 3500 ejemplos sube a 0.535. Las dos
+> corridas están en la auditoría `text-to-cad/results/audit/` como `m5-it2-n400` y `m5-it2-n3500`.
+> El experimento de esta carpeta es otro: usa otros datos, otros hiperparámetros y otras métricas.
+
 ## Datos
 
 [`ricemonster/Text-to-CadQuery`](https://huggingface.co/datasets/ricemonster/Text-to-CadQuery):
