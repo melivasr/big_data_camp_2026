@@ -1,0 +1,7 @@
+corrida,paso,segundos
+20261211-0525-molab-m5,1. Preprocesamiento,92
+20261211-0525-molab-m5,2. STL de referencia (test),18
+20261211-0525-molab-m5,"3. Generación test, original",32
+20261211-0525-molab-m5,4. Ajuste LoRA,759
+20261211-0525-molab-m5,"5. Generación test, LoRA",49
+20261211-0525-molab-m5,6. Evaluación test (pareada),36
