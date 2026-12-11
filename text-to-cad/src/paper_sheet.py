@@ -27,6 +27,7 @@ from paper_figures import (
     col,
     default_main,
     history,
+    is_molab,
     load_runs,
     short,
     token_curve,
@@ -66,6 +67,15 @@ PIECE_NOTES = {
 def spearman(x: np.ndarray, y: np.ndarray) -> float:
     rx, ry = (np.argsort(np.argsort(v)).astype(float) for v in (x, y))
     return float(np.corrcoef(rx, ry)[0, 1])
+
+
+def num_es(x: int) -> str:
+    """Enteros con espacio de miles solo desde 10 000, como pide la norma para el español."""
+    return f"{x:,}".replace(",", " ") if x >= 10000 else str(x)
+
+
+def num_en(x: int) -> str:
+    return f"{x:,}" if x >= 10000 else str(x)
 
 
 def paired(runs: dict, a: str, b: str) -> dict | None:
@@ -143,6 +153,35 @@ def stats(runs: dict, main: str) -> dict:
         "ci_l": bootstrap_ci(il),
         "rep": paired(runs, "20261210-it2", "m5-it2-n400"),
         "more": paired(runs, "m5-it2-n400", "m5-it2-n3500"),
+        "hw": paired(
+            runs,
+            "m5-it2-n3500",
+            next(
+                (
+                    k
+                    for k in runs
+                    if is_molab(k) and runs[k]["meta"].get("n_train") == 3500
+                ),
+                "",
+            ),
+        ),
+        "full": paired(
+            runs,
+            next(
+                (
+                    k
+                    for k in runs
+                    if is_molab(k) and runs[k]["meta"].get("n_train") == 3500
+                ),
+                "",
+            ),
+            max(
+                (k for k in runs if is_molab(k)),
+                key=lambda k: runs[k]["meta"].get("n_train") or 0,
+                default="",
+            ),
+        ),
+        "molab": [k for k in runs if is_molab(k)],
         "m5": [k for k in runs if k.startswith("m5-")],
         "diff": (il - ib).mean(),
         "ci_d": bootstrap_ci(il - ib),
@@ -292,6 +331,25 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             f"({ci2(more['ci'])}) and parts with IoU ≥ 0.9 go from {more['hi_a']} to {more['hi_b']}. The M5 runs, "
             "it1 and it2 were scored without the solid repair used by it3 and it4; all but it4 share the same 50 parts."
         )
+    hw, full = S["hw"], S["full"]
+    if hw and full and full["b"] != full["a"]:
+        nf = S["runs"][full["b"]]["n_train"]
+        nf_s = num_es(nf) if es else num_en(nf)
+        m5_fig2 += (
+            f" En molab (RTX PRO 6000, PEFT) la misma corrida de 3500 muestras da {sg(hw['diff'])} frente a la M5 "
+            f"({ci2(hw['ci'])}): el resultado no depende del hardware. Con todo el conjunto de entrenamiento "
+            f"({nf_s} muestras, 1 época) la IoU llega a {n(S['runs'][full['b']]['iou'])}, la más alta, aunque la "
+            f"ganancia pareada frente a 3500 muestras ({sg(full['diff'])}, {ci2(full['ci'])}) no es significativa al "
+            f"95 %; las piezas con IoU ≥ 0,9 pasan de {full['hi_a']} a {full['hi_b']}. Las corridas de molab también "
+            "se evaluaron sin reparación de sólidos."
+            if es
+            else f" On molab (RTX PRO 6000, PEFT) the same 3500-sample run gives {sg(hw['diff'])} against the M5 "
+            f"({ci2(hw['ci'])}): the result does not depend on the hardware. With the whole training set "
+            f"({nf_s} samples, 1 epoch) IoU reaches {n(S['runs'][full['b']]['iou'])}, the highest, although the "
+            f"paired gain over 3500 samples ({sg(full['diff'])}, {ci2(full['ci'])}) is not significant at 95%; parts "
+            f"with IoU ≥ 0.9 go from {full['hi_a']} to {full['hi_b']}. The molab runs were also scored without solid "
+            "repair."
+        )
     tc = S["tc"]
     tok, iou, roll, grid = tc["tok"], tc["iou"], tc["smooth"], tc["grid"]
     peak = int(np.argmax(roll))
@@ -372,7 +430,7 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                     f"De {short(first)} a {short(last)} la fracción de piezas con IoU ≥ 0,9 crece de {f(R0['hi'], 0)} a "
                     f"{f(R1['hi'], 0)} y la de IoU < 0,1 baja de {f(R0['lo'], 0)} a {f(R1['lo'], 0)}; entre ambos extremos "
                     "las barras son bajas y parejas. A medida que mejora, el modelo acierta más piezas casi exactas, pero "
-                    "una parte grande sigue sin parecerse a la referencia."
+                    f"en {short(last)} todavía el {f(R1['lo'], 0)} de las piezas no se parece a la referencia (IoU < 0,1)."
                 ),
             ),
             (
@@ -472,7 +530,7 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 f"From {short(first)} to {short(last)} the share of parts with IoU ≥ 0.9 grows from {f(R0['hi'], 0)} to "
                 f"{f(R1['hi'], 0)} and the share with IoU < 0.1 falls from {f(R0['lo'], 0)} to {f(R1['lo'], 0)}; between "
                 "the extremes the bars are low and even. As it improves the model gets more parts almost exactly right, "
-                "but a large fraction still bears no resemblance to the reference."
+                f"but in {short(last)} {f(R1['lo'], 0)} of the parts still bear no resemblance to the reference (IoU < 0.1)."
             ),
         ),
         (
@@ -559,7 +617,8 @@ def caption_block(head: str, body: str, width: int) -> Image.Image:
 
 def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
     names = list(S["runs"])
-    a100 = [k for k in names if not k.startswith("m5-")]
+    a100 = [k for k in names if not k.startswith("m5-") and not is_molab(k)]
+    ml = [k for k in names if is_molab(k)]
     m5 = [k for k in names if k.startswith("m5-")]
     k = len(a100)
     sizes = ", ".join(f"{short(r)}: {S['runs'][r]['n_train']}" for r in a100)
@@ -599,6 +658,22 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
                 ),
             ),
             *([m5_es] if m5_es else []),
+            *(
+                [
+                    (
+                        f"{', '.join(short(r) for r in ml)}:",
+                        "corridas en molab (GPU RTX PRO 6000, PEFT como la A100) con "
+                        + " y ".join(
+                            f"{S['runs'][r]['n_train']:,}".replace(",", " ") for r in ml
+                        )
+                        + " muestras; la mayor es todo el conjunto de entrenamiento filtrado, 1 época. En la figura 6, "
+                        + " y ".join(f"{short(r)} ({pos[r]})" for r in ml)
+                        + ".",
+                    )
+                ]
+                if ml
+                else []
+            ),
             ("Modelo original:", f"{S['model']} sin ajustar."),
             (
                 "LoRA:",
@@ -665,6 +740,20 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
         ),
         *([m5_en] if m5_en else []),
+        *(
+            [
+                (
+                    f"{', '.join(short(r) for r in ml)}:",
+                    "runs on molab (RTX PRO 6000 GPU, PEFT as on the A100) with "
+                    + " and ".join(num_en(S["runs"][r]["n_train"]) for r in ml)
+                    + " samples; the largest is the whole filtered training set, 1 epoch. In figure 6, "
+                    + " and ".join(f"{short(r)} ({pos[r]})" for r in ml)
+                    + ".",
+                )
+            ]
+            if ml
+            else []
+        ),
         ("Base model:", f"{S['model']} without fine-tuning."),
         (
             "LoRA:",
