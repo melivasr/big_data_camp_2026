@@ -191,3 +191,7 @@ El 63 % de los prompts de test dice "scale" y Qwen escribe `.scale()`; también 
 `.hexagon()` y `cq.Circle`, o se queda repitiendo una línea hasta el límite de tokens. Los ejemplos (B)
 arreglan el formato pero no la geometría; el fine-tuning aprende además la convención de orientación
 del dataset.
+
+## Dataset
+
+[`dataset/`](dataset/README.md): los 3500/50/50 ejemplos con los que se entrenó y evaluó M5-3500.
