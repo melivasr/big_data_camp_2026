@@ -1,0 +1,60 @@
+{
+  "run": "m5-it2-n3500",
+  "pieces": [
+    {
+      "uid": "00905684",
+      "iou_lora": 1.0,
+      "iou_base": 0.0,
+      "error_base": "ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",
+      "error_lora": "",
+      "faces": 500,
+      "gt": "outputs/stl/gt_test/00905684.stl",
+      "lora": "outputs/stl/test_lora/00905684.stl",
+      "base": null
+    },
+    {
+      "uid": "00814526",
+      "iou_lora": 0.8748116408179727,
+      "iou_base": 0.0,
+      "error_base": "TypeError: Workplane.polygon() missing 1 required positional argument: 'diameter'",
+      "error_lora": "",
+      "faces": 424,
+      "gt": "outputs/stl/gt_test/00814526.stl",
+      "lora": "outputs/stl/test_lora/00814526.stl",
+      "base": null
+    },
+    {
+      "uid": "00068493",
+      "iou_lora": 0.6938773547463144,
+      "iou_base": 0.0,
+      "error_base": "ValueError: No pending wires present",
+      "error_lora": "",
+      "faces": 524,
+      "gt": "outputs/stl/gt_test/00068493.stl",
+      "lora": "outputs/stl/test_lora/00068493.stl",
+      "base": null
+    },
+    {
+      "uid": "00430292",
+      "iou_lora": 0.4075180681988016,
+      "iou_base": 0.0,
+      "error_base": "AttributeError: module 'cadquery' has no attribute 'Circle'",
+      "error_lora": "",
+      "faces": 752,
+      "gt": "outputs/stl/gt_test/00430292.stl",
+      "lora": "outputs/stl/test_lora/00430292.stl",
+      "base": null
+    },
+    {
+      "uid": "00164242",
+      "iou_lora": 0.6173930074875318,
+      "iou_base": 0.11642762590156441,
+      "error_base": "",
+      "error_lora": "",
+      "faces": 124,
+      "gt": "outputs/stl/gt_test/00164242.stl",
+      "lora": "outputs/stl/test_lora/00164242.stl",
+      "base": "outputs/stl/test_base/00164242.stl"
+    }
+  ]
+}

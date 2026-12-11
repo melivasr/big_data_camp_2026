@@ -92,3 +92,10 @@ el repo, y `export_audit.py` borraría el código generado que guardan los CSV.
 | `mlx_a_train_log.py` | Convierte el log de MLX al `train_log.json` (formato `log_history`) que leen `figures.py` y la auditoría |
 | `agregar_auditoria.py` | Agrega las corridas `m5-*` a `text-to-cad/results/audit/*.csv` |
 | `comparar_corridas.py` | Figura y tabla de comparación A100 contra M5 |
+
+## Más resultados
+
+- [`paper/`](paper/README.md): las figuras del artículo de `text-to-cad` con M5-3500 como corrida principal
+  (hoja de contacto con 7 de las 8 figuras).
+- [`../prueba_fractal/`](../prueba_fractal/README.md): prueba cualitativa en la que se le pide un fractal al
+  modelo ajustado y a Claude Opus, con el mismo prompt.
