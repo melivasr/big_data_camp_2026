@@ -21,7 +21,15 @@ from matplotlib import font_manager
 from PIL import Image, ImageDraw, ImageFont
 
 from evaluate import bootstrap_ci, mcnemar_exact
-from paper_figures import OUT, categoria, col, history, load_runs, short, token_bins
+from paper_figures import (
+    OUT,
+    categoria,
+    col,
+    history,
+    load_runs,
+    short,
+    token_curve,
+)
 
 FIGS = [
     "fig1_training",
@@ -138,7 +146,7 @@ def stats(runs: dict, main: str) -> dict:
         "grad_max": np.nanmax(tr[:, 2]),
         "grad_med": float(np.nanmedian(after)),
         "runs": per_run,
-        "tb": token_bins(r),
+        "tc": token_curve(r),
         "model": r["meta"].get("modelo"),
         "rank": r["log"].get("args", {}).get("rank"),
         "eff_batch": (r["log"].get("args", {}).get("batch_size") or 0)
@@ -232,27 +240,13 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
         )
     )
     small = S["best_small"]
-    bins = S["tb"]["bins"]
-    tb_hi = ", ".join(f(b["share"]["ge90"], 0) for b in bins)
-    tb_fail = ", ".join(f(b["share"]["fail"], 0) for b in bins)
-    tb_lo_range = f"{bins[0]['lo']}–{bins[1]['hi']}"
-    tb_last_range = f"{bins[-1]['lo']}–{bins[-1]['hi']}"
-    last_fail, last_good = (
-        bins[-1]["share"]["fail"],
-        bins[-1]["share"]["50_90"] + bins[-1]["share"]["ge90"],
-    )
-    if es:
-        tb_last_txt = f"falla el {f(last_fail, 0)}" + (
-            " y ninguna llega a IoU 0,5"
-            if last_good == 0
-            else f" y el {f(last_good, 0)} llega a IoU 0,5"
-        )
-    else:
-        tb_last_txt = f"{f(last_fail, 0)} fail" + (
-            " and none reaches IoU 0.5"
-            if last_good == 0
-            else f" and {f(last_good, 0)} reach IoU 0.5"
-        )
+    tc = S["tc"]
+    tok, iou, roll, grid = tc["tok"], tc["iou"], tc["smooth"], tc["grid"]
+    peak = int(np.argmax(roll))
+    hi90 = tok[iou >= 0.9]
+    lo_tail = roll[grid > 300].max() if (grid > 300).any() else float("nan")
+    n_cap = int((tc["fail"] >= tc["cap"]).sum())
+    n_fail = len(tc["fail"])
     if es:
         data_s = (
             f" Con {S['n_train']} ejemplos ({S['main']}) baja a {n(S['best_val'])}, frente a {n(small)} de la mejor "
@@ -295,25 +289,28 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 ),
             ),
             (
-                "Resultado de cada pieza de test.",
+                "Resultado de cada pieza de test: ejecuta o falla.",
                 (
-                    f"El modelo original sobre todo llama funciones de CadQuery que no existen ({f(sb.get('api', 0), 0)}, "
-                    f"AttributeError) o usa mal las que existen ({f(sb.get('args', 0), 0)}). Tras el ajuste esos errores "
-                    f"desaparecen: ejecuta el {f(S['exec_l'], 0)} ({f(sl.get('exec_hi', 0), 0)} con IoU ≥ 0,5). Lo que "
-                    f"queda son programas sin cerrar porque la salida se cortó ({f(sl.get('syntax', 0), 0)}) y fallas del "
-                    f"kernel de OpenCascade ({f(sl.get('geom', 0), 0)}). McNemar sobre la ejecución: solo el original "
-                    f"{S['only_b']}, solo LoRA {S['only_l']}, p = {pval(S['p'], lang)}."
+                    f"Cada pieza ejecuta con IoU ≥ 0,5, ejecuta con IoU < 0,5 o falla (todos los errores juntos). El "
+                    f"modelo original falla en el {f(1 - S['exec_b'], 0)} de las piezas; "
+                    f"{'ninguna de las que ejecuta llega' if not sb.get('exec_hi') else 'el ' + f(sb['exec_hi'], 0) + ' ejecuta y llega'} a IoU 0,5. Sus fallas son sobre todo llamadas a funciones de CadQuery que no existen "
+                    f"({f(sb.get('api', 0), 0)} de las piezas, AttributeError) o mal usadas ({f(sb.get('args', 0), 0)}). "
+                    f"Con LoRA ejecuta el {f(S['exec_l'], 0)} ({f(sl.get('exec_hi', 0), 0)} con IoU ≥ 0,5) y falla el "
+                    f"{f(1 - S['exec_l'], 0)}: código sin cerrar porque la salida se cortó ({f(sl.get('syntax', 0), 0)}) "
+                    f"y fallas del kernel de OpenCascade ({f(sl.get('geom', 0), 0)}). McNemar sobre la ejecución: solo "
+                    f"el original {S['only_b']}, solo LoRA {S['only_l']}, p = {pval(S['p'], lang)}."
                 ),
             ),
             (
                 "IoU según la longitud de la salida.",
                 (
-                    f"Las {S['n']} salidas de LoRA se ordenan por tokens generados y se reparten en cinco grupos de igual "
-                    f"tamaño (quintiles). Con IoU ≥ 0,9, del quintil más corto al más largo: {tb_hi}; fallan: {tb_fail}. "
-                    f"Las reconstrucciones casi exactas se concentran en las salidas cortas ({tb_lo_range} tokens). En el "
-                    f"quintil más largo ({tb_last_range} tokens) {tb_last_txt}; el {f(S['fail_at_cap'], 0)} de las fallas "
-                    f"llega al tope de {S['tb']['cap']} tokens: salidas truncadas o en bucle. Entre los programas que "
-                    f"ejecutan, ρ de Spearman = {n(S['rho'], 2)}."
+                    f"La línea es la IoU media, suavizada en escala logarítmica, de los {len(tok)} prompts cuyo "
+                    f"programa ejecuta (puntos tenues); las x marcan los {n_fail} que fallan. La IoU "
+                    f"llega a su máximo ({n(roll[peak], 2)}) hacia los {n(grid[peak], 0)} tokens y por encima de 300 no "
+                    f"pasa de {n(lo_tail, 2)}: las {len(hi90)} reconstrucciones con IoU ≥ 0,9 usan entre "
+                    f"{n(hi90.min(), 0)} y {n(hi90.max(), 0)} tokens. Las fallas se agrupan a la derecha y {n_cap} de "
+                    f"ellas llegan al tope de {int(tc['cap'])} tokens: salidas truncadas o en bucle. ρ de Spearman entre "
+                    f"tokens e IoU de los que ejecutan = {n(S['rho'], 2)}."
                 ),
             ),
             (
@@ -392,25 +389,28 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
         ),
         (
-            "Outcome of every test part.",
+            "Outcome of every test part: executes or fails.",
             (
-                f"The base model mostly calls CadQuery functions that do not exist ({f(sb.get('api', 0), 0)}, "
-                f"AttributeError) or misuses existing ones ({f(sb.get('args', 0), 0)}). After fine-tuning those errors "
-                f"disappear: {f(S['exec_l'], 0)} of the programs run ({f(sl.get('exec_hi', 0), 0)} with IoU ≥ 0.5). What "
-                f"remains is unclosed code from truncated outputs ({f(sl.get('syntax', 0), 0)}) and OpenCascade kernel "
-                f"failures ({f(sl.get('geom', 0), 0)}). McNemar on execution: only base {S['only_b']}, only LoRA "
+                f"Each part executes with IoU ≥ 0.5, executes with IoU < 0.5 or fails (all errors together). The base "
+                f"model fails on {f(1 - S['exec_b'], 0)} of the parts; {'none of those it executes reaches' if not sb.get('exec_hi') else f(sb['exec_hi'], 0) + ' execute and reach'} IoU 0.5. Its "
+                f"failures are mostly calls to CadQuery functions that do not exist ({f(sb.get('api', 0), 0)} of the "
+                f"parts, AttributeError) or misused ones ({f(sb.get('args', 0), 0)}). With LoRA {f(S['exec_l'], 0)} "
+                f"execute ({f(sl.get('exec_hi', 0), 0)} with IoU ≥ 0.5) and {f(1 - S['exec_l'], 0)} fail: unclosed "
+                f"code from truncated outputs ({f(sl.get('syntax', 0), 0)}) and OpenCascade kernel failures "
+                f"({f(sl.get('geom', 0), 0)}). McNemar on execution: only base {S['only_b']}, only LoRA "
                 f"{S['only_l']}, p = {pval(S['p'], lang)}."
             ),
         ),
         (
             "IoU by output length.",
             (
-                f"The {S['n']} LoRA outputs are sorted by generated tokens and split into five equal-size groups "
-                f"(quintiles). IoU ≥ 0.9, from the shortest to the longest quintile: {tb_hi}; failures: {tb_fail}. "
-                f"Near-exact reconstructions concentrate in short outputs ({tb_lo_range} tokens). In the longest "
-                f"quintile ({tb_last_range} tokens) {tb_last_txt}; {f(S['fail_at_cap'], 0)} of the failures hit the "
-                f"{S['tb']['cap']}-token cap: truncated or looping outputs. Among executing programs, Spearman "
-                f"ρ = {n(S['rho'], 2)}."
+                f"The line is the mean IoU, smoothed on a log scale, of the {len(tok)} prompts whose "
+                f"program executes (faint dots); the crosses mark the {n_fail} that fail. IoU peaks "
+                f"({n(roll[peak], 2)}) around {n(grid[peak], 0)} tokens and above 300 it stays below {n(lo_tail, 2)}: "
+                f"the {len(hi90)} reconstructions with IoU ≥ 0.9 use between {n(hi90.min(), 0)} and "
+                f"{n(hi90.max(), 0)} tokens. Failures cluster on the right and {n_cap} of them hit the "
+                f"{int(tc['cap'])}-token cap: truncated or looping outputs. Spearman ρ between tokens and IoU of "
+                f"executing programs = {n(S['rho'], 2)}."
             ),
         ),
         (
@@ -552,11 +552,14 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
             (
                 "Tokens generados:",
-                f"longitud de la salida del modelo; tope de generación de {S['tb']['cap']}.",
+                f"longitud de la salida del modelo; tope de generación de {int(S['tc']['cap'])}.",
             ),
             (
-                "Quintil:",
-                "cada uno de cinco grupos de igual tamaño al ordenar por una variable.",
+                "IoU media suavizada:",
+                (
+                    "promedio ponderado de la IoU de los prompts cercanos en número de tokens (núcleo gaussiano en "
+                    "escala logarítmica); es la línea de la figura 5."
+                ),
             ),
             (
                 "IC 95 %:",
@@ -611,9 +614,15 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
         ),
         (
             "Generated tokens:",
-            f"length of the model output; generation cap of {S['tb']['cap']}.",
+            f"length of the model output; generation cap of {int(S['tc']['cap'])}.",
         ),
-        ("Quintile:", "each of five equal-size groups after sorting by a variable."),
+        (
+            "Smoothed mean IoU:",
+            (
+                "weighted average of the IoU of prompts with a similar token count (Gaussian kernel on a log scale); "
+                "the line in figure 5."
+            ),
+        ),
         ("95% CI:", "95% bootstrap confidence interval (10,000 resamples)."),
         (
             "McNemar:",

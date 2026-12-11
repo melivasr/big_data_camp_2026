@@ -51,6 +51,8 @@ ONE_COL, TWO_COL = 3.5, 7.16
 C_BASE, C_LORA, C_REF = "#D55E00", "#0072B2", "#7F7F7F"
 C_RUNS = ["#E69F00", "#56B4E9", "#009E73", "#CC79A7", "#0072B2", "#D55E00"]
 
+BW = 0.08  # ancho del suavizado de la figura 5, en log10(tokens)
+
 TEXT = {
     "en": {
         "base": "Base model",
@@ -78,17 +80,9 @@ TEXT = {
         "thr": r"IoU threshold $\tau$",
         "share": "Share of test parts",
         "tokens": "Generated tokens",
-        "tokens_bin": "Generated tokens (quintiles)",
+        "roll": "executes: smoothed mean IoU",
         "iter": "Iteration",
         "smp": "samples",
-        "lev_title": "LoRA output",
-        "lev": {
-            "fail": "fails",
-            "lt10": "IoU < 0.1",
-            "10_50": "0.1–0.5",
-            "50_90": "0.5–0.9",
-            "ge90": "IoU ≥ 0.9",
-        },
         "executes": "executes",
         "fails": "fails",
         "frac": "Fraction",
@@ -97,6 +91,7 @@ TEXT = {
         "cat": {
             "exec_hi": "Executes, IoU ≥ 0.5",
             "exec_lo": "Executes, IoU < 0.5",
+            "fail": "Fails (any error)",
             "api": "Non-existent API (AttributeError)",
             "args": "Invalid API usage (Type/ValueError)",
             "syntax": "Unclosed code (truncated output)",
@@ -131,17 +126,9 @@ TEXT = {
         "thr": r"Umbral de IoU $\tau$",
         "share": "Fracción de piezas de test",
         "tokens": "Tokens generados",
-        "tokens_bin": "Tokens generados (quintiles)",
+        "roll": "ejecuta: IoU media suavizada",
         "iter": "Iteración",
         "smp": "muestras",
-        "lev_title": "Salida de LoRA",
-        "lev": {
-            "fail": "falla",
-            "lt10": "IoU < 0,1",
-            "10_50": "0,1–0,5",
-            "50_90": "0,5–0,9",
-            "ge90": "IoU ≥ 0,9",
-        },
         "executes": "ejecuta",
         "fails": "falla",
         "frac": "Fracción",
@@ -150,6 +137,7 @@ TEXT = {
         "cat": {
             "exec_hi": "Ejecuta, IoU ≥ 0,5",
             "exec_lo": "Ejecuta, IoU < 0,5",
+            "fail": "Falla (cualquier error)",
             "api": "API inexistente (AttributeError)",
             "args": "Uso inválido de la API (Type/ValueError)",
             "syntax": "Código sin cerrar (salida truncada)",
@@ -476,10 +464,19 @@ def fig_iou_paired(runs: dict, main: str, t: dict) -> None:
     save(fig, "fig3_iou_paired")
 
 
+C_FAIL = "#616161"  # fallas: x de la figura 5
+
+FIG4_COLORS = {
+    "exec_hi": CAT_COLORS["exec_hi"],
+    "exec_lo": CAT_COLORS["exec_lo"],
+    "fail": "#9E9E9E",
+}
+
+
 def fig_errors(runs: dict, main: str, t: dict) -> None:
+    """Resultado por pieza: ejecuta con IoU alta, ejecuta con IoU baja o falla (todos los errores juntos)."""
     m = runs[main]["metrics"]
-    order = list(CAT_COLORS)
-    fig, ax = plt.subplots(figsize=(ONE_COL, 1.75), layout="constrained")
+    fig, ax = plt.subplots(figsize=(ONE_COL, 1.5), layout="constrained")
     for y, tag in enumerate(("lora", "base")):
         cats = [
             categoria(
@@ -489,20 +486,13 @@ def fig_errors(runs: dict, main: str, t: dict) -> None:
             )
             for r in m
         ]
+        cats = [c if c in ("exec_hi", "exec_lo") else "fail" for c in cats]
         left = 0.0
-        for c in order:
+        for c, color in FIG4_COLORS.items():
             f = cats.count(c) / len(cats)
             if f == 0:
                 continue
-            ax.barh(
-                y,
-                f,
-                left=left,
-                color=CAT_COLORS[c],
-                height=0.6,
-                edgecolor="white",
-                lw=0.5,
-            )
+            ax.barh(y, f, left=left, color=color, height=0.6, edgecolor="white", lw=0.5)
             if f >= 0.06:
                 ax.text(
                     left + f / 2,
@@ -520,24 +510,11 @@ def fig_errors(runs: dict, main: str, t: dict) -> None:
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     ax.spines["left"].set_visible(False)
     ax.tick_params(axis="y", length=0)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=CAT_COLORS[c]) for c in order]
-    present = [
-        i
-        for i, c in enumerate(order)
-        if any(
-            categoria(
-                r[f"ejecuta_{g}"] == "1", r[f"error_{g}"], float(r[f"iou_{g}"] or 0)
-            )
-            == c
-            for r in m
-            for g in ("base", "lora")
-        )
-    ]
     fig.legend(
-        [handles[i] for i in present],
-        [t["cat"][order[i]] for i in present],
+        [plt.Rectangle((0, 0), 1, 1, color=c) for c in FIG4_COLORS.values()],
+        [t["cat"]["exec_hi"], t["cat"]["exec_lo"], t["cat"]["fail"]],
         loc="outside lower center",
-        ncols=2,
+        ncols=3,
         fontsize=6.5,
         handlelength=1,
         columnspacing=1,
@@ -545,98 +522,70 @@ def fig_errors(runs: dict, main: str, t: dict) -> None:
     save(fig, "fig4_error_taxonomy")
 
 
-IOU_LEVELS = (
-    ("fail", "#BDBDBD"),
-    ("lt10", "#DEEBF7"),
-    ("10_50", "#9ECAE1"),
-    ("50_90", "#4292C6"),
-    ("ge90", "#08519C"),
-)
+def token_curve(run: dict, bw: float = BW) -> dict:
+    """IoU de LoRA contra tokens generados, para la figura 5 y su análisis en paper_sheet.py.
 
-
-def token_bins(run: dict, k: int = 5) -> dict:
-    """Salidas de LoRA agrupadas en k grupos de igual tamaño por tokens generados.
-
-    En cada grupo, la fracción que falla y la que cae en cada rango de IoU. Lo usan la figura 5 y su
-    análisis en paper_sheet.py, así los dos dicen lo mismo.
+    Para los prompts que ejecutan, media de la IoU suavizada con un núcleo gaussiano de ancho `bw` en
+    log10(tokens), evaluada en una malla regular; los que fallan se devuelven aparte, solo con sus tokens.
     """
     m = run["metrics"]
     gen = run["gen"]["lora"]
     tok = np.array([float(gen.get(x["uid"], {}).get("n_tokens") or np.nan) for x in m])
     il = col(m, "iou_lora")
-    ok = np.array([x["ejecuta_lora"] == "1" for x in m])
-    keep = ~np.isnan(tok)
-    tok, il, ok = tok[keep], il[keep], ok[keep]
-    order = np.argsort(tok, kind="stable")
-    groups = np.array_split(
-        order, k
-    )  # cuantiles por rango: grupos de igual tamaño aun con empates
-    out = []
-    for g in groups:
-        lev = {
-            "fail": ~ok[g],
-            "lt10": ok[g] & (il[g] < 0.1),
-            "10_50": ok[g] & (il[g] >= 0.1) & (il[g] < 0.5),
-            "50_90": ok[g] & (il[g] >= 0.5) & (il[g] < 0.9),
-            "ge90": ok[g] & (il[g] >= 0.9),
-        }
-        out.append(
-            {
-                "lo": int(tok[g].min()),
-                "hi": int(tok[g].max()),
-                "n": len(g),
-                "share": {key: float(v.mean()) for key, v in lev.items()},
-            }
-        )
-    return {"bins": out, "cap": int(tok.max())}
+    has = ~np.isnan(tok)
+    ok = np.array([x["ejecuta_lora"] == "1" for x in m]) & has
+    fail = ~np.array([x["ejecuta_lora"] == "1" for x in m]) & has
+    t_ok, i_ok = tok[ok], il[ok]
+    lx = np.log10(t_ok)
+    grid = np.linspace(lx.min(), lx.max(), 120)
+    w = np.exp(-0.5 * ((grid[:, None] - lx[None, :]) / bw) ** 2)
+    smooth = (w * i_ok).sum(1) / w.sum(1)
+    return {
+        "tok": t_ok,
+        "iou": i_ok,
+        "grid": 10**grid,
+        "smooth": smooth,
+        "fail": np.sort(tok[fail]),
+        "cap": float(np.nanmax(tok)),
+    }
 
 
 def fig_tokens(runs: dict, main: str, t: dict) -> None:
-    tb = token_bins(runs[main])["bins"]
-    fig, ax = plt.subplots(figsize=(ONE_COL, 2.6), layout="constrained")
-    x = np.arange(len(tb))
-    bottom = np.zeros(len(tb))
-    for key, color in IOU_LEVELS:
-        v = np.array([b["share"][key] for b in tb])
-        ax.bar(
-            x,
-            v,
-            0.72,
-            bottom=bottom,
-            color=color,
-            edgecolor="white",
-            lw=0.4,
-            label=t["lev"][key],
-        )
-        for xi, (vi, bi) in enumerate(zip(v, bottom)):
-            if vi >= 0.09:
-                ax.text(
-                    xi,
-                    bi + vi / 2,
-                    f"{100 * vi:.0f}",
-                    ha="center",
-                    va="center",
-                    fontsize=6,
-                    color="white" if key in ("50_90", "ge90") else "k",
-                )
-        bottom += v
-    for xi, b in enumerate(tb):
-        ax.text(
-            xi, 1.015, f"{b['n']} {t['smp']}", ha="center", va="bottom", fontsize=5.5
-        )
-    ax.set_xticks(x, [f"{b['lo']}–{b['hi']}" for b in tb], fontsize=6.5)
-    ax.set(xlabel=t["tokens_bin"], ylabel=t["share"], ylim=(0, 1.08))
-    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    h, lab = ax.get_legend_handles_labels()
-    fig.legend(
-        h[::-1],
-        lab[::-1],
-        loc="outside right center",
-        fontsize=6.5,
-        handlelength=1,
-        title=t["lev_title"],
-        title_fontsize=6.5,
+    c = token_curve(runs[main])
+    fig, ax = plt.subplots(figsize=(ONE_COL, 2.2), layout="constrained")
+    ax.scatter(c["tok"], c["iou"], s=5, color=C_LORA, alpha=0.25, lw=0)
+    ax.plot(c["grid"], c["smooth"], color=C_LORA, lw=1.6, label=t["roll"])
+    y_fail = -0.1
+    xs, cnt = np.unique(c["fail"], return_counts=True)
+    ax.scatter(
+        xs,
+        np.full(len(xs), y_fail),
+        marker="x",
+        s=14,
+        lw=0.9,
+        color=C_FAIL,
+        label=t["fails"],
     )
+    for x, k in zip(xs, cnt):
+        if k > 1:
+            ax.text(
+                x,
+                y_fail + 0.04,
+                f"×{k}",
+                ha="center",
+                va="bottom",
+                fontsize=5.5,
+                color=C_FAIL,
+            )
+    ax.axhline(-0.05, color="#CCCCCC", lw=0.5)
+    ax.set_xscale("log")
+    ax.set(xlabel=t["tokens"] + " (log)", ylabel=t["iou_lora"], ylim=(-0.15, 1.02))
+    ax.set_yticks(
+        [y_fail, 0, 0.2, 0.4, 0.6, 0.8, 1.0],
+        [t["fails"], *(dec(v, 1) for v in (0, 0.2, 0.4, 0.6, 0.8, 1.0))],
+    )
+    ax.get_yticklabels()[0].set_color(C_FAIL)
+    ax.legend(loc="upper right")
     save(fig, "fig5_iou_vs_tokens")
 
 
