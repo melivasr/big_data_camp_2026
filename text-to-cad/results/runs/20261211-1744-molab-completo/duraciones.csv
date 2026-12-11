@@ -1,0 +1,7 @@
+corrida,paso,segundos
+20261211-1744-molab-completo,1. Preprocesamiento,91
+20261211-1744-molab-completo,2. STL de referencia (test),18
+20261211-1744-molab-completo,"3. Generación test, original",29
+20261211-1744-molab-completo,4. Ajuste LoRA,9822
+20261211-1744-molab-completo,"5. Generación test, LoRA",35
+20261211-1744-molab-completo,6. Evaluación test (pareada),37
