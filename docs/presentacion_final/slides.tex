@@ -343,37 +343,17 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 \begin{frame}{Resultados de prueba}
 \begin{columns}[T]
 \column{0.40\textwidth}
-\setbeamerfont{caption}{size=\scriptsize}
-\begin{table}
-\caption{Modelo original y ajustado sobre 50 piezas de prueba}
-\scriptsize
-\begin{tabular}{@{}lccc@{}}
-\toprule
-Modelo & Muestras & Ejecuta & IoU \\
-\midrule
-Original & --- & 8\,\% & 0.004 \\
-Ajustado & 400 & 94\,\% & 0.32 \\
-Ajustado & 3\,500 & 88\,\% & 0.54 \\
-\textbf{Ajustado} & \textbf{93\,064} & \textbf{94\,\%} & \textbf{0.61} \\
-\bottomrule
-\end{tabular}
-\end{table}
-\vspace{-3mm}
-\begin{itemize}\scriptsize\setlength{\itemsep}{0pt}
-\item IC 95\,\% del mejor (bootstrap \cite{efron1979}): 0.50--0.73.
-\item Comparable a \cite{xie2026} (0.59, Qwen2.5-0.5B, otro test).
-\item Falla en piezas largas o repetitivas.
-\end{itemize}
 \centering
-\includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{fig5_outcome.pdf}\\
-{\tiny\color{gris}Código válido o falla: original contra ajustado con 93\,064 muestras.}
+\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\\
+{\scriptsize\color{gris}Pérdida de validación por corrida}\\[2mm]
+\includegraphics[width=\linewidth,height=0.23\textheight,keepaspectratio]{fig5_outcome.pdf}\\
+{\scriptsize\color{gris}Código válido o falla (original y ajustado con 93\,064)}
 \column{0.58\textwidth}
 \centering
-\includegraphics[height=0.3\textheight]{fig1b_val_loss_runs.pdf}\hfill
-\includegraphics[height=0.3\textheight]{fig2b_iou_runs.pdf}\\
-{\tiny\color{gris}Pérdida de validación por corrida \quad$\cdot$\quad IoU media por corrida (IC 95\,\%)}\\[1mm]
-\includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
-{\tiny\color{gris}Referencia $\cdot$ ajustado $\cdot$ superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
+\includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\
+{\scriptsize\color{gris}IoU media por corrida (IC 95\,\%)}\\[1mm]
+\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
+{\scriptsize\color{gris}Referencia $\cdot$ ajustado $\cdot$ superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
 \end{columns}
 \end{frame}
 
