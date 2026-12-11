@@ -51,7 +51,16 @@ ONE_COL, TWO_COL = 3.5, 7.16
 
 # Okabe-Ito: distinguible con daltonismo y en escala de grises
 C_BASE, C_LORA, C_REF = "#D55E00", "#0072B2", "#7F7F7F"
-C_RUNS = ["#E69F00", "#56B4E9", "#009E73", "#CC79A7", "#0072B2", "#D55E00"]
+C_RUNS = [
+    "#E69F00",
+    "#56B4E9",
+    "#009E73",
+    "#CC79A7",
+    "#0072B2",
+    "#D55E00",
+    "#000000",
+    "#8C8C8C",
+]
 
 BW = 0.08  # ancho del suavizado de la figura 5, en log10(tokens)
 
@@ -73,6 +82,7 @@ TEXT = {
         "iou": "Mean IoU",
         "iou_ax": "IoU",
         "run": "Run",
+        "run_smp": "Run (test samples)",
         "iou_base": "IoU, base model",
         "iou_lora": "IoU, LoRA",
         "improves": "LoRA better",
@@ -119,6 +129,7 @@ TEXT = {
         "iou": "IoU media",
         "iou_ax": "IoU",
         "run": "Corrida",
+        "run_smp": "Corrida (muestras de test)",
         "iou_base": "IoU, modelo original",
         "iou_lora": "IoU, LoRA",
         "improves": "LoRA mejor",
@@ -241,22 +252,40 @@ def panel(ax, letter: str) -> None:
 # --------------------------------------------------------------------------- datos
 
 
-def short(run: str) -> str:
-    """Etiqueta corta: it1…it4 para la A100 y M5-<muestras> para las réplicas de la Mac M5."""
-    if run.startswith("m5-"):
-        return "M5-" + run.rsplit("-n", 1)[-1]
-    return run.split("-", 1)[-1]
-
-
 def is_m5(run: str) -> bool:
     return run.startswith("m5-")
 
 
+def is_molab(run: str) -> bool:
+    return "-molab-" in run
+
+
+def n_train_of(d: Path) -> int:
+    try:
+        return int(
+            json.loads((d / "run.json").read_text(encoding="utf-8")).get("n_train") or 0
+        )
+    except (OSError, ValueError):
+        return 0
+
+
+def short(run: str) -> str:
+    """Etiqueta corta: it1…it4 (A100), M5-<muestras> (Mac M5) y molab-<muestras> (RTX PRO 6000 en molab)."""
+    if is_m5(run):
+        return "M5-" + run.rsplit("-n", 1)[-1]
+    if is_molab(run):
+        n = n_train_of(RESULTS / "runs" / run)
+        return f"molab-{n // 1000}k" if n >= 10000 else f"molab-{n}"
+    return run.split("-", 1)[-1]
+
+
 def run_order(d: Path) -> tuple:
-    # primero las corridas de la A100 por fecha, después las réplicas de la M5 por tamaño
+    # A100 por fecha, después las réplicas de la M5 y las corridas de molab, cada grupo por tamaño
     if is_m5(d.name):
-        return (1, int(d.name.rsplit("-n", 1)[-1]))
-    return (0, d.name)
+        return (1, n_train_of(d), d.name)
+    if is_molab(d.name):
+        return (2, n_train_of(d), d.name)
+    return (0, 0, d.name)
 
 
 def default_main(runs: dict) -> str | None:
@@ -368,19 +397,21 @@ def fig_training(runs: dict, main: str, t: dict) -> None:
     ax = axs[1]
     for i, (name, r) in enumerate(runs.items()):
         _, ev = history(r["log"])
-        ev = ev[ev[:, 0] >= 0.1]  # sin la evaluación del paso 0 que guarda MLX
+        ev = ev[ev[:, 2] > 0]  # sin la evaluación del paso 0 que guarda MLX
         n = r["meta"].get("n_train")
         ax.plot(
             ev[:, 0],
             ev[:, 1],
             ls="--" if is_m5(name) else "-",
-            marker="osD^vP"[i % 6],
+            marker="osD^vPX*"[i % 8],
             ms=2.8,
             color=C_RUNS[i % len(C_RUNS)],
             label=f"{n} {t['smp']}",
         )
     ax.set(xlabel=t["epoch"], ylabel=t["ce"], title=t["val_runs"])
-    ax.legend(loc="upper right")
+    ax.legend(
+        loc="upper right", ncols=2, fontsize=5.5, handlelength=1.6, columnspacing=0.8
+    )
     panel(ax, "b")
 
     ax = axs[2]
@@ -428,13 +459,16 @@ def fig_runs(runs: dict, t: dict) -> None:
                 )
         ax.set_xticks(
             x,
-            [f"{short(n)}\n{len(runs[n]['metrics'])} {t['smp']}" for n in names],
-            fontsize=6 if len(names) > 4 else 7,
+            [f"{short(n)} ({len(runs[n]['metrics'])})" for n in names],
+            fontsize=6.5,
+            rotation=30,
+            ha="right",
+            rotation_mode="anchor",
         )
         ax.set(
             ylim=(0, 1.08),
             ylabel=t["exec"] if kind == "ejecuta" else t["iou"],
-            xlabel=t["run"],
+            xlabel=t["run_smp"],
         )
         panel(ax, "ab"[k])
     fig.legend(*axs[0].get_legend_handles_labels(), loc="outside upper center", ncols=2)
