@@ -1,0 +1,393 @@
+% Presentación final (7 min + 3 min de preguntas): Text-to-CadQuery con Qwen3-1.7B + LoRA
+% Costa Rica Big Data School 2026 (CeNAT / CNCA)
+% Compilar: latexmk -pdf slides.tex
+%
+% Reglas de diseño aplicadas (Noi1r/beamer-skill y flonat/beamer-deck):
+%  - 16:9, 10 pt; títulos que afirman el mensaje de la diapositiva (una idea por diapositiva)
+%  - paleta apta para daltonismo: azul #0173B2, naranja #DE8F05, verde #029E73; contraste >= 4.5:1 en texto
+%  - texto mínimo \footnotesize (nunca \tiny); viñetas de <= 2 líneas; <= 2 cajas de color por diapositiva
+%  - cada diapositiva con un elemento visual (diagrama, tabla, figura); tablas booktabs con título y número
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction,block=fill]{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}  % Latin Modern (incluye Latin Modern Sans para beamer)
+\usepackage[spanish,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shadows}
+
+% ---------------------------------------------------------------- paleta (logo Costa Rica Big Data School)
+\definecolor{bdverde}{HTML}{00AC6B}   % verde del logo: barras, bordes, rellenos (no para texto: 2.7:1)
+\definecolor{bdverdeosc}{HTML}{007A4D}% verde oscuro para texto (5.2:1)
+\definecolor{bdazul}{HTML}{2B3290}    % azul marino del logo: énfasis en texto (9.5:1)
+\definecolor{bdrojo}{HTML}{E32227}    % rojo del logo: acento puntual
+\definecolor{tinta}{HTML}{141414}     % negro del logo: barra de título y texto
+\definecolor{gris}{HTML}{5F6B6D}
+\definecolor{metal}{HTML}{C9CED3}
+\definecolor{oro}{HTML}{D9A441}
+\setbeamercolor{normal text}{fg=tinta}
+\setbeamercolor{frametitle}{bg=tinta,fg=white}
+\setbeamercolor{progress bar}{fg=bdverde,bg=bdverde!20}
+\setbeamercolor{title separator}{fg=bdverde}
+\setbeamercolor{alerted text}{fg=bdazul}
+\setbeamercolor{block title}{bg=bdverde!22,fg=tinta}
+\setbeamercolor{block body}{bg=bdverde!7,fg=tinta}
+\setbeamercolor{standout}{bg=bdverde,fg=white}
+\setbeamerfont{frametitle}{size=\large}
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{bibliography item}[text]
+\setbeamercolor{bibliography item}{fg=tinta}
+\setbeamerfont{bibliography item}{size=\scriptsize}
+\setbeamerfont{bibliography entry author}{size=\scriptsize}
+\setbeamerfont{bibliography entry title}{size=\scriptsize}
+\setbeamerfont{bibliography entry location}{size=\scriptsize}
+\setbeamerfont{bibliography entry note}{size=\scriptsize}
+\setbeamercolor{bibliography entry author}{fg=tinta}
+\setbeamercolor{bibliography entry title}{fg=tinta}
+\setbeamercolor{bibliography entry location}{fg=gris}
+\setbeamercolor{bibliography entry note}{fg=gris}
+\setbeamerfont{caption}{size=\small}
+\setbeamercolor{caption name}{fg=tinta}
+
+\graphicspath{{figuras/}}
+\newcommand{\fuente}[1]{\par\vfill{\footnotesize\color{gris}#1}}
+
+% ---------------------------------------------------------------- ilustraciones de los equipos (TikZ)
+% Tarjeta de centro de datos con disipador pasivo (A100)
+\newcommand{\ilusA}{%
+\begin{tikzpicture}[scale=0.62]
+  \fill[black!15,rounded corners=2pt] (0.12,-0.12) rectangle (5.12,1.88);
+  \fill[metal,draw=tinta,line width=0.6pt,rounded corners=2pt] (0,0) rectangle (5,2);
+  \foreach \x in {0.35,0.6,...,3.4} \draw[tinta!45,line width=1pt] (\x,0.3) -- (\x,1.7);
+  \fill[tinta,rounded corners=1pt] (3.65,0.35) rectangle (4.75,1.65);
+  \node[white,font=\scriptsize\bfseries] at (4.2,1.0) {A100};
+  \foreach \x in {0.6,0.8,...,3.0} \fill[oro] (\x,-0.28) rectangle (\x+0.12,0);
+  \fill[black!55] (5,0.15) rectangle (5.18,1.85);
+\end{tikzpicture}}
+% Tarjeta de estación de trabajo con ventilador (RTX PRO 6000 Blackwell)
+\newcommand{\ilusB}{%
+\begin{tikzpicture}[scale=0.62]
+  \fill[black!15,rounded corners=3pt] (0.12,-0.12) rectangle (5.12,1.88);
+  \fill[black!85,draw=black,line width=0.6pt,rounded corners=3pt] (0,0) rectangle (5,2);
+  \fill[black!70] (0.2,0.2) rectangle (2.7,1.8);
+  \foreach \y in {0.4,0.65,...,1.7} \draw[black!45,line width=0.8pt] (0.35,\y) -- (2.55,\y);
+  \fill[black!60,draw=black!40] (3.75,1) circle (0.78);
+  \foreach \a in {0,40,...,320} \draw[black!25,line width=1.1pt] (3.75,1) -- ++(\a:0.68);
+  \fill[black!80,draw=bdrojo,line width=0.8pt] (3.75,1) circle (0.22);
+  \draw[bdrojo,line width=1.4pt] (0,1.97) -- (5,1.97);
+  \foreach \x in {0.6,0.8,...,3.0} \fill[oro] (\x,-0.28) rectangle (\x+0.12,0);
+  \fill[black!55] (5,0.15) rectangle (5.18,1.85);
+\end{tikzpicture}}
+% Laptop con chip M5
+\newcommand{\ilusC}{%
+\begin{tikzpicture}[scale=0.62]
+  \fill[metal!60,draw=tinta,line width=0.6pt,rounded corners=3pt] (0.45,0.25) rectangle (4.55,2.75);
+  \fill[tinta] (0.62,0.42) rectangle (4.38,2.58);
+  \fill[white,rounded corners=2pt] (1.95,0.95) rectangle (3.05,2.05);
+  \fill[tinta!85,rounded corners=1pt] (2.08,1.08) rectangle (2.92,1.92);
+  \node[white,font=\scriptsize\bfseries] at (2.5,1.5) {M5};
+  \foreach \i in {0,...,3} {
+    \draw[white!70,line width=0.5pt] (2.2+0.2*\i,0.95) -- (2.2+0.2*\i,0.8);
+    \draw[white!70,line width=0.5pt] (2.2+0.2*\i,2.05) -- (2.2+0.2*\i,2.2);}
+  \fill[metal,draw=tinta,line width=0.6pt] (0,0.25) -- (5,0.25) -- (5.3,0) -- (-0.3,0) -- cycle;
+  \fill[tinta!40] (2.1,0.18) rectangle (2.9,0.25);
+\end{tikzpicture}}
+
+% Bloque de autor estilo IEEE: nombre, correo, institución
+\newcommand{\autor}[4]{%
+  \begin{minipage}[t]{0.3\textwidth}\centering
+  \includegraphics[height=1.55cm]{retratos/#1}\\[0.8mm]
+  {\small\bfseries #2}\\[0.6mm]
+  {\footnotesize\ttfamily\color{bdazul} #3}\\[0.4mm]
+  {\footnotesize\itshape\color{gris} #4}
+  \end{minipage}}
+
+
+% ---------------------------------------------------------------- diagrama de IoU con cubos (TikZ)
+% \cubo{x}{y}{z}{dx}{dy}{dz}{color}: caja con caras frontal, superior y lateral visibles
+\newcommand{\cubo}[7]{%
+  \fill[#7] (#1,#2,#3) -- ++(#4,0,0) -- ++(0,#5,0) -- ++(-#4,0,0) -- cycle;
+  \fill[#7!60!white] (#1,#2+#5,#3) -- ++(#4,0,0) -- ++(0,0,#6) -- ++(-#4,0,0) -- cycle;
+  \fill[#7!75!black] (#1+#4,#2,#3) -- ++(0,0,#6) -- ++(0,#5,0) -- ++(0,0,-#6) -- cycle;
+  \draw[tinta,line width=0.5pt,line join=round] (#1,#2,#3) -- ++(#4,0,0) -- ++(0,#5,0) -- ++(-#4,0,0) -- cycle
+    (#1,#2+#5,#3) -- ++(0,0,#6) -- ++(#4,0,0) -- ++(0,-#5,0) -- ++(0,0,-#6);}
+\newcommand{\cuboluz}[6]{%
+  \draw[gris!70,dashed,line width=0.4pt] (#1,#2,#3) -- ++(#4,0,0) -- ++(0,#5,0) -- ++(-#4,0,0) -- cycle
+    (#1,#2+#5,#3) -- ++(0,0,#6) -- ++(#4,0,0) -- ++(0,-#5,0) -- ++(0,0,-#6);}
+\colorlet{piezaA}{bdazul!65!white}
+\colorlet{piezaB}{bdrojo!70!white}
+\tikzset{iso/.style={x={(0.62cm,0cm)},y={(0cm,0.62cm)},z={(0.3cm,0.2cm)}}}
+
+\title{Del texto a la pieza 3D}
+\subtitle{Ajuste fino de Qwen3-1.7B con LoRA para generar código CadQuery}
+\author{Equipo CADejos}
+\institute{Costa Rica Big Data School 2026 · CeNAT / CNCA}
+\date{11 de diciembre de 2026}
+\titlegraphic{\vspace*{4.6cm}\hfill\includegraphics[height=2.9cm]{bigdata-school-logo.png}}
+
+\begin{document}
+
+% ================================================================== 1. Portada
+\begin{frame}[plain]
+\titlepage
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north east,inner sep=0] at ([xshift=-7mm,yshift=-5mm]current page.north east)
+    {\includegraphics[height=2.7cm]{cadejos_logo.png}};
+\end{tikzpicture}
+\end{frame}
+
+% ================================================================== 2. Autores (estilo IEEE)
+\begin{frame}{Autores}
+\vspace*{-1mm}
+\centering
+\autor{member1.png}{Aarón Salas Alvarado}{aasalas@estudiantec.cr}{TEC}\hfill
+\autor{member5.png}{Ana Melissa Vásquez Rojas}{anavasquez@estudiantec.cr}{TEC}\hfill
+\autor{member2.png}{Alejandro Arroyo Valle}{alearroyov98@estudiantec.cr}{TEC}
+
+\vspace{1.5mm}
+\hspace*{0.17\textwidth}%
+\autor{member3.png}{Dylan Navarro Badilla}{dylan.navarro@ucr.ac.cr}{UCR}\hfill
+\autor{member4.png}{Marcelo Siles Lobo}{marcelo.siles@ucr.ac.cr}{UCR}%
+\hspace*{0.17\textwidth}
+\end{frame}
+
+% ================================================================== 3. Proyecto y pregunta
+\begin{frame}{Descripción del proyecto}
+\begin{columns}[c]
+\column{0.44\textwidth}
+\textbf{CadQuery} es una librería de Python que se usa para \alert{diseño 3D} \cite{cadquery}.
+
+\bigskip
+\textbf{Qué construimos}: un modelo que lee la descripción de una pieza en texto y escribe su programa CadQuery.
+\column{0.54\textwidth}
+\centering
+\includegraphics[width=0.92\linewidth]{01_dataset.jpg}
+\end{columns}
+\vspace{-2mm}
+\begin{block}{Pregunta}
+¿Qwen3-1.7B \cite{qwen3}, ajustado con muestras de Text-to-CadQuery \cite{xie2026}, genera piezas mejores que el modelo original sobre las mismas piezas?
+\end{block}
+\end{frame}
+
+% ================================================================== 4. Dataset
+\begin{frame}{Descripción del dataset}
+\textbf{División del dataset}\\[2mm]
+\centering
+\begin{tikzpicture}
+  \def\W{13}
+  \fill[bdverde] (0,0) rectangle (0.9005*\W,0.75);
+  \fill[bdazul]  (0.9005*\W,0) rectangle (0.95025*\W,0.75);
+  \fill[bdrojo]  (0.95025*\W,0) rectangle (\W,0.75);
+  \draw[tinta,line width=0.4pt] (0,0) rectangle (\W,0.75);
+  \node[white,font=\small\bfseries] at (0.45*\W,0.375) {Entrenamiento: 158\,276 muestras (90\,\%)};
+  \draw[bdazul,line width=0.8pt] (0.92525*\W,0) -- (0.92525*\W,-0.35) -- (0.80*\W,-0.35)
+    node[left,font=\footnotesize,text=tinta] {Validación: 8\,744 (5\,\%)};
+  \draw[bdrojo,line width=0.8pt] (0.975*\W,0) -- (0.975*\W,-0.8) -- (0.80*\W,-0.8)
+    node[left,font=\footnotesize,text=tinta] {Prueba: 8\,744 (5\,\%)};
+\end{tikzpicture}
+
+\vspace{4mm}
+\raggedright
+\textbf{Preprocesamiento}\\[2mm]
+\centering
+\begin{tikzpicture}[
+    paso/.style={draw=bdazul, fill=bdazul!7, rounded corners=2pt, align=center, font=\small,
+      text width=2.75cm, minimum height=1.95cm, inner sep=3pt},
+    f/.style={-{Latex[length=2mm]}, line width=0.9pt, draw=tinta}]
+\node[paso] (a) {\textbf{1.} Quitar la línea de exportación (su ID no está en el texto)};
+\node[paso, right=5mm of a] (b) {\textbf{2.} Filtrar por longitud: $\le$ 384 tokens de prompt y $\le$ 768 de código};
+\node[paso, right=5mm of b] (c) {\textbf{3.} Quitar de entrenamiento los duplicados de validación y prueba};
+\node[paso, right=5mm of c, draw=bdverde, fill=bdverde!8] (d) {\textbf{4.} Ejecutar cada referencia; las que fallan se excluyen};
+\draw[f] (a) -- (b); \draw[f] (b) -- (c); \draw[f] (c) -- (d);
+\end{tikzpicture}
+
+\vspace{2mm}
+\small Quedan \alert{93\,064} muestras de entrenamiento.
+\fuente{Dataset \cite{ttcq_hf} del trabajo \cite{xie2026}, construido sobre Text2CAD \cite{khan2024} y DeepCAD \cite{wu2021}. Licencia CC BY-NC-SA 4.0.}
+\end{frame}
+
+% ================================================================== 5. Recursos
+\begin{frame}{Recursos computacionales utilizados}
+\centering
+\begin{tabular}{ccc}
+\scalebox{0.85}{\ilusC} & \scalebox{0.85}{\ilusA} & \scalebox{0.85}{\ilusB} \\[0mm]
+{\small\bfseries Apple M5} & {\small\bfseries NVIDIA A100 (vGPU)} & {\small\bfseries RTX PRO 6000 Blackwell} \\
+{\small\color{bdazul}\bfseries 16 GB de memoria unificada} & {\small\color{bdazul}\bfseries 80 GB de VRAM} & {\small\color{bdazul}\bfseries 96 GB de VRAM}
+\end{tabular}
+
+\vspace{-3mm}
+\begin{table}
+\caption{Hardware y tiempo de entrenamiento por corrida}
+\small
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Acelerador & Memoria & Entrenamiento & Tiempo \\
+\midrule
+A100 (vGPU) & 80 GB & 800 muestras & 7 min \\
+Apple M5 & 16 GB & 3\,500 muestras & 2 h 34 min$^*$ \\
+RTX PRO 6000 Blackwell & 96 GB & \textbf{93\,064 muestras} & \textbf{2 h 50 min} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{-2mm}
+{\footnotesize Con 400 muestras, la M5 reproduce la IoU de la A100 (0.319 vs.\ 0.320). $^*$Incluye $\sim$18 min en suspensión.}
+\end{frame}
+
+% ================================================================== 6. Método
+\begin{frame}{Metodología para fine-tunear el modelo}
+\centering
+\begin{tikzpicture}[
+    caja/.style={draw, rounded corners=3pt, minimum height=1.4cm, align=center, font=\small, line width=0.9pt},
+    flecha/.style={-{Latex[length=3mm]}, line width=1.3pt, draw=tinta},
+    node distance=7mm]
+\node[caja, fill=bdazul!10, draw=bdazul, minimum width=3.2cm] (p)
+  {\textbf{Input}\\{\footnotesize ``A cylinder 0.75 units}\\[-0.5mm]{\footnotesize wide and 0.25 tall''}};
+\node[caja, fill=tinta, text=white, draw=tinta, minimum width=3.6cm, minimum height=1.8cm, right=of p] (m)
+  {\textbf{Qwen3-1.7B}\\\textbf{+ adaptador LoRA}};
+\node[caja, fill=bdverde!10, draw=bdverde, align=left, font=\ttfamily\footnotesize, right=of m] (c)
+  {{\sffamily\small\bfseries Output}\\[0.5mm]import cadquery as cq\\
+part\_1 = (cq.Workplane("XY")\\
+\ \ .moveTo(0.375, 0.375)\\
+\ \ .circle(0.375)\\
+\ \ .extrude(0.25))\\
+result = part\_1};
+\draw[flecha] (p) -- (m);
+\draw[flecha] (m) -- (c);
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\begin{columns}[T]
+\column{0.48\textwidth}\small
+\textbf{Enfoque}
+\begin{itemize}\small
+\item LoRA \cite{hu2022}: $W' = W_0 + BA$; $W_0$ congelado, solo se entrenan $B$ y $A$.
+\item Pérdida \alert{solo sobre el código}.
+\item Se ejecuta el código y se compara la pieza.
+\end{itemize}
+\column{0.48\textwidth}\small
+\textbf{Configuración}
+\begin{itemize}\small
+\item $r = 16$, $\alpha = 32$, 7 capas lineales.
+\item lr $2\times10^{-4}$, coseno, lote 16.
+\item 2 épocas (1 con todo el dataset).
+\item Greedy, $\le$ 1\,024 tokens.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ================================================================== 7. Resultados
+\begin{frame}{Resultados de prueba}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.92, every node/.style={transform shape}]
+  \node[font=\large] at (-0.15,0) {\textsf{IoU}\;=};
+  % numerador: intersección (las piezas en línea punteada como contexto)
+  \begin{scope}[iso,shift={(1.05cm,0.25cm)}]
+    \cuboluz{0}{0}{0}{1}{1}{1}
+    \cuboluz{0.5}{-0.4}{0}{1}{1}{1}
+    \cubo{0.5}{0}{0}{0.5}{0.6}{1}{bdverde}
+  \end{scope}
+  \draw[tinta,line width=0.9pt] (0.85,0) -- (2.75,0);
+  % denominador: unión
+  \begin{scope}[iso,shift={(1.05cm,-1.45cm)}]
+    \cubo{0}{0}{0}{1}{1}{1}{piezaA}
+    \cubo{0.5}{-0.4}{0}{1}{1}{1}{piezaB}
+  \end{scope}
+  \node[anchor=west,font=\footnotesize,align=left] at (2.95,0.75) {\textbf{intersección}\\{\color{gris}volumen compartido}};
+  \node[anchor=west,font=\footnotesize,align=left] at (2.95,-0.8) {\textbf{unión}\\{\color{gris}volumen total}};
+  \fill[piezaA] (0.0,-1.95) rectangle ++(0.22,0.22);
+  \node[anchor=west,font=\footnotesize] at (0.25,-1.84) {referencia};
+  \fill[piezaB] (1.95,-1.95) rectangle ++(0.22,0.22);
+  \node[anchor=west,font=\footnotesize] at (2.2,-1.84) {generada};
+  \node[anchor=west,font=\footnotesize,text=gris] at (3.75,-1.84) {1 = idénticas};
+\end{tikzpicture}
+
+\vspace{-3mm}
+\begin{table}
+\caption{Original y ajustado, 50 piezas de prueba}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Modelo & Muestras & Ejecuta & IoU \\
+\midrule
+Original & --- & 8\,\% & 0.004 \\
+Ajustado & 400 & 94\,\% & 0.32 \\
+Ajustado & 3\,500 & 88\,\% & 0.54 \\
+\textbf{Ajustado} & \textbf{93\,064} & \textbf{94\,\%} & \textbf{0.61} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
+{\footnotesize\color{gris}Referencia · ajustado · superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
+\begin{itemize}\footnotesize
+\item IC 95\,\% del mejor (bootstrap \cite{efron1979}): 0.50--0.73.
+\item Comparable a \cite{xie2026} (0.59, Qwen2.5-0.5B, otro test).
+\item Falla en piezas largas o repetitivas.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ================================================================== 8. Demo
+\begin{frame}[fragile]{Demo: el modelo corre en la laptop y lo comparamos con la referencia}
+\centering
+\begin{tabular}{@{}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{}}
+\scalebox{0.62}{\ilusB} &
+\raisebox{5mm}{\begin{tikzpicture}\draw[-{Latex[length=2.5mm]},line width=1.3pt,draw=tinta] (0,0) -- (1.6,0) node[midway,above,font=\footnotesize]{pesos LoRA};\end{tikzpicture}} &
+\scalebox{0.62}{\ilusC} &
+\raisebox{5mm}{\begin{tikzpicture}\draw[-{Latex[length=2.5mm]},line width=1.3pt,draw=tinta] (0,0) -- (1.1,0) node[midway,above,font=\footnotesize]{genera};\end{tikzpicture}} &
+\raisebox{-3mm}{\begin{tikzpicture}
+  \node[draw=bdverde,fill=bdverde!10,rounded corners=2pt,font=\footnotesize,align=center,minimum width=2.9cm,minimum height=0.7cm] (g) {Código generado};
+  \node[draw=gris,fill=black!5,rounded corners=2pt,font=\footnotesize,align=center,minimum width=2.9cm,minimum height=0.7cm,below=6mm of g] (r) {Código de referencia};
+  \draw[{Latex[length=1.8mm]}-{Latex[length=1.8mm]},bdazul,line width=0.9pt] (g.south) -- node[right,font=\footnotesize,text=bdazul]{comparar} (r.north);
+\end{tikzpicture}} \\
+{\footnotesize\bfseries Blackwell (molab)} & & {\footnotesize\bfseries Laptop M5 de Dylan} & & \\
+{\footnotesize\color{gris} entrenamiento: 93\,064 muestras} & & {\footnotesize\color{gris} inferencia local, sin internet} & &
+\end{tabular}
+
+\vspace{3mm}
+\begin{columns}[T]
+\column{0.5\textwidth}\small
+\textbf{Prompts de prueba} (nunca vistos al entrenar)
+\begin{enumerate}\footnotesize
+\item \textbf{\#00905684}: \textit{``\ldots{} A circle is drawn on a face, then scaled and transformed into a three-dimensional shape\ldots{} 0.75 units in height, width, and depth.''}
+\item \textbf{\#00045423}: \textit{``\ldots{} a rounded cylindrical object\ldots{} length of approximately 0.346, width of approximately 0.346, and height of 0.75.''}
+\end{enumerate}
+\column{0.46\textwidth}\footnotesize
+\textbf{Referencia de \#00905684} (lo que debería escribir)
+\begin{semiverbatim}\scriptsize
+part_1 = (cq.Workplane("XY")
+    .moveTo(0.3765, 0.3765)
+    .circle(0.3735).extrude(0.75))
+part_1 = (part_1.rotate((0,0,0), (1,0,0), 90)
+          .translate((0, 0.75, 0)))
+result = part_1
+\end{semiverbatim}
+\end{columns}
+\fuente{Se lee el código en vivo, se ejecuta y se compara con la referencia línea por línea. Plan B: video grabado antes.}
+\end{frame}
+
+% ================================================================== 9. Referencias
+\begin{frame}{Referencias}
+\vspace{-1mm}
+\scriptsize
+\begin{thebibliography}{9}
+\scriptsize
+\setlength{\itemsep}{1pt}
+\bibitem{cadquery} CadQuery contributors, ``CadQuery: A Python parametric CAD scripting framework,'' GitHub repository. [Online]. Available: \url{https://github.com/CadQuery/cadquery}
+\bibitem{qwen3} Qwen Team, ``Qwen3 technical report,'' \emph{arXiv preprint} arXiv:2505.09388, 2025.
+\bibitem{xie2026} H. Xie and F. Ju, ``Text-to-CadQuery: Automating CAD model generation from text with scalable large language models,'' \emph{IEEE Trans. Autom. Sci. Eng.}, 2026, arXiv:2505.06507.
+\bibitem{ttcq_hf} H. Xie and F. Ju, ``Text-to-CadQuery dataset,'' Hugging Face. [Online]. Available: \url{https://huggingface.co/datasets/ricemonster/Text-to-CadQuery}
+\bibitem{khan2024} M. S. Khan \emph{et al.}, ``Text2CAD: Generating sequential CAD designs from beginner-to-expert level text prompts,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2024.
+\bibitem{wu2021} R. Wu, C. Xiao, and C. Zheng, ``DeepCAD: A deep generative network for computer-aided design models,'' in \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2021.
+\bibitem{hu2022} E. J. Hu \emph{et al.}, ``LoRA: Low-rank adaptation of large language models,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2022.
+\bibitem{efron1979} B. Efron, ``Bootstrap methods: Another look at the jackknife,'' \emph{Ann. Statist.}, vol. 7, no. 1, pp. 1--26, 1979.
+\end{thebibliography}
+\end{frame}
+
+\end{document}
