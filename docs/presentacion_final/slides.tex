@@ -342,11 +342,10 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 % ================================================================== 8. Resultados
 \begin{frame}{Resultados de prueba}
 \begin{columns}[T]
-\column{0.46\textwidth}
-\vspace{4mm}
+\column{0.40\textwidth}
 \begin{table}
 \caption{Modelo original y ajustado sobre 50 piezas de prueba}
-\small
+\scriptsize
 \begin{tabular}{@{}lccc@{}}
 \toprule
 Modelo & Muestras & Ejecuta & IoU \\
@@ -358,15 +357,23 @@ Ajustado & 3\,500 & 88\,\% & 0.54 \\
 \bottomrule
 \end{tabular}
 \end{table}
-\begin{itemize}\small
+\vspace{-2mm}
+\begin{itemize}\scriptsize
 \item IC 95\,\% del mejor (bootstrap \cite{efron1979}): 0.50--0.73.
 \item Comparable a \cite{xie2026} (0.59, Qwen2.5-0.5B, otro test).
 \item Falla en piezas largas o repetitivas.
 \end{itemize}
-\column{0.5\textwidth}
+\vspace{1mm}
 \centering
-\includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
-{\footnotesize\color{gris}Referencia · ajustado · superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
+\includegraphics[width=\linewidth,height=0.26\textheight,keepaspectratio]{fig5_outcome.pdf}\\
+{\tiny\color{gris}Código válido o falla: original contra ajustado con 93\,064 muestras.}
+\column{0.58\textwidth}
+\centering
+\includegraphics[width=0.49\linewidth,height=0.32\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\hfill
+\includegraphics[width=0.49\linewidth,height=0.32\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\
+{\tiny\color{gris}(b) Pérdida de validación por corrida \quad·\quad (b) IoU media por corrida (IC 95\,\%)}\\[1mm]
+\includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
+{\tiny\color{gris}Referencia · ajustado · superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
 \end{columns}
 \end{frame}
 
