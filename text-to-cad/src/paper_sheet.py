@@ -21,7 +21,7 @@ from matplotlib import font_manager
 from PIL import Image, ImageDraw, ImageFont
 
 from evaluate import bootstrap_ci, mcnemar_exact
-from paper_figures import OUT, categoria, col, history, load_runs, short
+from paper_figures import OUT, categoria, col, history, load_runs, short, token_bins
 
 FIGS = [
     "fig1_training",
@@ -138,6 +138,11 @@ def stats(runs: dict, main: str) -> dict:
         "grad_max": np.nanmax(tr[:, 2]),
         "grad_med": float(np.nanmedian(after)),
         "runs": per_run,
+        "tb": token_bins(r),
+        "model": r["meta"].get("modelo"),
+        "rank": r["log"].get("args", {}).get("rank"),
+        "eff_batch": (r["log"].get("args", {}).get("batch_size") or 0)
+        * (r["log"].get("args", {}).get("grad_accum") or 0),
         "tr_q": float(np.mean(tr[(tr[:, 0] >= 0.2) & (tr[:, 0] <= 0.3), 1])),
         "best_small": min(
             (
@@ -199,12 +204,14 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
         return pct(x, lang, d)
 
     es = lang == "es"
+
     runs = S["runs"]
     names = list(runs)
     first, last = names[0], names[-1]
     R0, R1 = runs[first], runs[last]
     vals = ", ".join(
-        f"{short(k)} {n(v['best_val'])} (n = {v['n_train']})" for k, v in runs.items()
+        f"{short(k)} {n(v['best_val'])} ({v['n_train']} {'muestras' if es else 'samples'})"
+        for k, v in runs.items()
     )
     sb, sl = S["share"]["base"], S["share"]["lora"]
     ci_l = f"{n(S['ci_l'][0])}–{n(S['ci_l'][1])}"
@@ -225,6 +232,27 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
         )
     )
     small = S["best_small"]
+    bins = S["tb"]["bins"]
+    tb_hi = ", ".join(f(b["share"]["ge90"], 0) for b in bins)
+    tb_fail = ", ".join(f(b["share"]["fail"], 0) for b in bins)
+    tb_lo_range = f"{bins[0]['lo']}–{bins[1]['hi']}"
+    tb_last_range = f"{bins[-1]['lo']}–{bins[-1]['hi']}"
+    last_fail, last_good = (
+        bins[-1]["share"]["fail"],
+        bins[-1]["share"]["50_90"] + bins[-1]["share"]["ge90"],
+    )
+    if es:
+        tb_last_txt = f"falla el {f(last_fail, 0)}" + (
+            " y ninguna llega a IoU 0,5"
+            if last_good == 0
+            else f" y el {f(last_good, 0)} llega a IoU 0,5"
+        )
+    else:
+        tb_last_txt = f"{f(last_fail, 0)} fail" + (
+            " and none reaches IoU 0.5"
+            if last_good == 0
+            else f" and {f(last_good, 0)} reach IoU 0.5"
+        )
     if es:
         data_s = (
             f" Con {S['n_train']} ejemplos ({S['main']}) baja a {n(S['best_val'])}, frente a {n(small)} de la mejor "
@@ -251,15 +279,15 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                     f"El ajuste convierte un modelo cuyos programas casi nunca corren (ejecuta el {f(S['exec_b'])} en "
                     f"{S['main']}) en uno que ejecuta el {f(S['exec_l'])} de las piezas de test. La IoU media con LoRA sube "
                     f"de {n(R0['iou'])} en {short(first)} a {n(R1['iou'])} en {short(last)}, mientras el modelo original se "
-                    "queda en ≈0 en todas. Barras de error: intervalos bootstrap del 95 %; la n bajo cada corrida cuenta "
-                    "las piezas cuya referencia ejecuta. Los intervalos de corridas consecutivas se traslapan, así que "
+                    "queda en ≈0 en todas. Barras de error: intervalos bootstrap del 95 %; las muestras bajo cada corrida "
+                    "son las piezas de test cuya referencia ejecuta. Los intervalos de corridas consecutivas se traslapan, así que "
                     "cada mejora por separado no es significativa; la del ajuste frente al original sí lo es en todas."
                 ),
             ),
             (
                 "IoU pareada por pieza de test.",
                 (
-                    f"En {S['main']} (n = {S['n']}) LoRA mejora {S['better']} piezas, empeora {S['worse']} y empata "
+                    f"En {S['main']} ({S['n']} muestras de test) LoRA mejora {S['better']} piezas, empeora {S['worse']} y empata "
                     f"{S['tie']} ({tie}). La IoU media pasa de {n(S['iou_b'])} a {n(S['iou_l'])} (IC 95 % {ci_l}) y la "
                     f"diferencia pareada es +{n(S['diff'])} ({ci_d}). En (b), la fracción de piezas que alcanza cada umbral: "
                     f"con LoRA el {f(S['ge50'], 0)} llega a 0,5 y el {f(S['ge90'], 0)} a 0,9; el modelo original nunca pasa "
@@ -278,14 +306,14 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 ),
             ),
             (
-                "IoU contra la longitud de la salida.",
+                "IoU según la longitud de la salida.",
                 (
-                    f"Entre los programas que ejecutan, la correlación entre tokens generados e IoU es "
-                    f"{strength(S['rho'], lang)} (ρ de Spearman = {n(S['rho'], 2)}). De las {S['n_exact']} reconstrucciones "
-                    f"con IoU ≥ 0,9, {S['n_exact_short']} tienen {n(S['tok_ok'], 0)} tokens o menos (la mediana); entre "
-                    f"los {S['n_long']} programas más largos que la mediana, solo {S['hi_long']} llegan a IoU 0,5. Los que "
-                    f"fallan tienen una mediana de {n(S['tok_fail'], 0)} tokens y el {f(S['fail_at_cap'], 0)} llega al "
-                    f"tope de generación ({n(S['tok_cap'], 0)}): salidas truncadas o en bucle."
+                    f"Las {S['n']} salidas de LoRA se ordenan por tokens generados y se reparten en cinco grupos de igual "
+                    f"tamaño (quintiles). Con IoU ≥ 0,9, del quintil más corto al más largo: {tb_hi}; fallan: {tb_fail}. "
+                    f"Las reconstrucciones casi exactas se concentran en las salidas cortas ({tb_lo_range} tokens). En el "
+                    f"quintil más largo ({tb_last_range} tokens) {tb_last_txt}; el {f(S['fail_at_cap'], 0)} de las fallas "
+                    f"llega al tope de {S['tb']['cap']} tokens: salidas truncadas o en bucle. Entre los programas que "
+                    f"ejecutan, ρ de Spearman = {n(S['rho'], 2)}."
                 ),
             ),
             (
@@ -348,7 +376,7 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 f"Fine-tuning turns a model whose programs almost never run (execution {f(S['exec_b'])} in {S['main']}) "
                 f"into one that executes {f(S['exec_l'])} of the test parts. LoRA mean IoU rises from {n(R0['iou'])} in "
                 f"{short(first)} to {n(R1['iou'])} in {short(last)}, while the base model stays at ≈0 in every run. Error "
-                "bars: 95% bootstrap intervals; the n under each run counts the parts whose reference executes. Intervals "
+                "bars: 95% bootstrap intervals; the samples under each run are the test parts whose reference executes. Intervals "
                 "of consecutive runs overlap, so each step on its own is not significant; the gap to the base model is "
                 "significant in every run."
             ),
@@ -356,7 +384,7 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
         (
             "Paired IoU per test part.",
             (
-                f"In {S['main']} (n = {S['n']}) LoRA is better on {S['better']} parts, worse on {S['worse']} and ties on "
+                f"In {S['main']} ({S['n']} test samples) LoRA is better on {S['better']} parts, worse on {S['worse']} and ties on "
                 f"{S['tie']} ({tie}). Mean IoU goes from {n(S['iou_b'])} to {n(S['iou_l'])} (95% CI {ci_l}); the paired "
                 f"difference is +{n(S['diff'])} ({ci_d}). Panel (b) gives the share of parts reaching each threshold: "
                 f"{f(S['ge50'], 0)} reach 0.5 and {f(S['ge90'], 0)} reach 0.9 with LoRA, while the base model never "
@@ -375,14 +403,14 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
         ),
         (
-            "IoU against output length.",
+            "IoU by output length.",
             (
-                f"Among executing programs the correlation between generated tokens and IoU is {strength(S['rho'], lang)} "
-                f"(Spearman ρ = {n(S['rho'], 2)}). Of the {S['n_exact']} reconstructions with IoU ≥ 0.9, "
-                f"{S['n_exact_short']} use {n(S['tok_ok'], 0)} tokens or fewer (the median); among the {S['n_long']} "
-                f"programs longer than the median only {S['hi_long']} reach IoU 0.5. Failed programs have a median of "
-                f"{n(S['tok_fail'], 0)} tokens and {f(S['fail_at_cap'], 0)} hit the generation cap "
-                f"({n(S['tok_cap'], 0)}): truncated or looping outputs."
+                f"The {S['n']} LoRA outputs are sorted by generated tokens and split into five equal-size groups "
+                f"(quintiles). IoU ≥ 0.9, from the shortest to the longest quintile: {tb_hi}; failures: {tb_fail}. "
+                f"Near-exact reconstructions concentrate in short outputs ({tb_lo_range} tokens). In the longest "
+                f"quintile ({tb_last_range} tokens) {tb_last_txt}; {f(S['fail_at_cap'], 0)} of the failures hit the "
+                f"{S['tb']['cap']}-token cap: truncated or looping outputs. Among executing programs, Spearman "
+                f"ρ = {n(S['rho'], 2)}."
             ),
         ),
         (
@@ -476,6 +504,152 @@ def caption_block(head: str, body: str, width: int) -> Image.Image:
     return img
 
 
+def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
+    sizes = ", ".join(f"{short(k)}: {v['n_train']}" for k, v in S["runs"].items())
+    k = len(S["runs"])
+    if lang == "es":
+        return [
+            (
+                "Muestras:",
+                (
+                    "piezas (pares descripción–código CadQuery) de un conjunto. En test solo cuentan las piezas "
+                    "cuya referencia ejecuta; en entrenamiento, los ejemplos usados en el ajuste."
+                ),
+            ),
+            (
+                f"it1–it{k}:",
+                (
+                    f"corridas sucesivas del pipeline (iteraciones 1–{k} en la figura 6). Muestras de "
+                    f"entrenamiento: {sizes}. {S['main']} es la corrida principal."
+                ),
+            ),
+            ("Modelo original:", f"{S['model']} sin ajustar."),
+            (
+                "LoRA:",
+                f"ajuste fino de bajo rango (r = {S['rank']}, α = 2r) sobre las proyecciones de atención y MLP.",
+            ),
+            (
+                "Ejecuta:",
+                "el programa generado corre sin error y produce un sólido válido.",
+            ),
+            (
+                "IoU:",
+                (
+                    "intersección sobre unión volumétrica entre el sólido generado y el de referencia; 1 = idénticos, "
+                    "0 = sin solape. Un programa que no ejecuta cuenta como 0."
+                ),
+            ),
+            (
+                "Entropía cruzada:",
+                "pérdida media por token, calculada solo sobre los tokens del código.",
+            ),
+            (
+                "Época / paso:",
+                (
+                    f"época, una pasada por todas las muestras de entrenamiento; paso, una actualización del "
+                    f"optimizador (lote efectivo de {S['eff_batch']})."
+                ),
+            ),
+            (
+                "Tokens generados:",
+                f"longitud de la salida del modelo; tope de generación de {S['tb']['cap']}.",
+            ),
+            (
+                "Quintil:",
+                "cada uno de cinco grupos de igual tamaño al ordenar por una variable.",
+            ),
+            (
+                "IC 95 %:",
+                "intervalo de confianza del 95 % por bootstrap (10 000 remuestreos).",
+            ),
+            (
+                "McNemar:",
+                "prueba exacta sobre las piezas en que solo uno de los dos modelos ejecuta.",
+            ),
+            ("ρ de Spearman:", "correlación de rangos entre dos variables, de −1 a 1."),
+            ("τ:", "umbral de IoU de la figura 3(b)."),
+            ("OCC:", "OpenCascade, el kernel geométrico sobre el que corre CadQuery."),
+        ]
+    return [
+        (
+            "Samples:",
+            (
+                "parts (description–CadQuery code pairs) in a set. In test only parts whose reference executes "
+                "count; in training, the examples used for fine-tuning."
+            ),
+        ),
+        (
+            f"it1–it{k}:",
+            (
+                f"successive pipeline runs (iterations 1–{k} in figure 6). Training samples: {sizes}. "
+                f"{S['main']} is the main run."
+            ),
+        ),
+        ("Base model:", f"{S['model']} without fine-tuning."),
+        (
+            "LoRA:",
+            f"low-rank fine-tuning (r = {S['rank']}, α = 2r) of the attention and MLP projections.",
+        ),
+        (
+            "Executes:",
+            "the generated program runs without error and yields a valid solid.",
+        ),
+        (
+            "IoU:",
+            (
+                "volumetric intersection over union between the generated and the reference solid; 1 = identical, "
+                "0 = no overlap. A program that does not execute counts as 0."
+            ),
+        ),
+        ("Cross-entropy:", "mean loss per token, computed on the code tokens only."),
+        (
+            "Epoch / step:",
+            (
+                f"epoch, one pass over all training samples; step, one optimizer update (effective batch "
+                f"of {S['eff_batch']})."
+            ),
+        ),
+        (
+            "Generated tokens:",
+            f"length of the model output; generation cap of {S['tb']['cap']}.",
+        ),
+        ("Quintile:", "each of five equal-size groups after sorting by a variable."),
+        ("95% CI:", "95% bootstrap confidence interval (10,000 resamples)."),
+        (
+            "McNemar:",
+            "exact test on the parts where only one of the two models executes.",
+        ),
+        ("Spearman ρ:", "rank correlation between two variables, from −1 to 1."),
+        ("τ:", "IoU threshold in figure 3(b)."),
+        ("OCC:", "OpenCascade, the geometry kernel underneath CadQuery."),
+    ]
+
+
+def glossary_block(S: dict, lang: str, width: int, gap: int) -> Image.Image:
+    """Glosario en dos columnas, término en negrita y definición en redonda."""
+    entries = glossary(S, lang)
+    colw = (width - gap) // 2
+    blocks = [caption_block(term, desc, colw) for term, desc in entries]
+    half = (len(blocks) + 1) // 2
+    cols = [blocks[:half], blocks[half:]]
+    title_h = 90
+    h = title_h + max(sum(b.height + 6 for b in c) for c in cols)
+    img = Image.new("RGB", (width, h), "white")
+    d = ImageDraw.Draw(img)
+    d.text(
+        (0, 0),
+        "Glosario" if lang == "es" else "Glossary",
+        font=font(True, size=56),
+        fill="black",
+    )
+    for ci, c in enumerate(cols):
+        y = title_h
+        for b in c:
+            img.paste(b, (ci * (colw + gap), y))
+            y += b.height + 6
+    return img
+
+
 def build(lang: str, run: str | None = None, include_smoke: bool = False) -> Path:
     runs = load_runs(include_smoke)
     main = run or list(runs)[-1]
@@ -499,8 +673,9 @@ def build(lang: str, run: str | None = None, include_smoke: bool = False) -> Pat
         blocks.append((imgs[name], cap))
     rows = [blocks[k : k + 2] for k in range(0, len(blocks), 2)]
     row_h = [max(im.height + 40 + cap.height for im, cap in r) for r in rows]
-    head_h = 230
     W = 2 * cell + 2 * pad + gap
+    gloss = glossary_block(S, lang, W - 2 * pad, gap)
+    head_h = 200 + gloss.height + 80
     H = head_h + sum(row_h) + gap * (len(rows) - 1) + 2 * pad
     sheet = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(sheet)
@@ -510,14 +685,17 @@ def build(lang: str, run: str | None = None, include_smoke: bool = False) -> Pat
         else "Text-to-CadQuery: figuras del artículo"
     )
     sub = (
-        f"Main run {S['main']} (test n = {S['n']}, train n = {S['n_train']}); runs: {', '.join(short(k) for k in runs)}. "
-        f"Generated {datetime.now():%Y-%m-%d %H:%M}. Two-column figures at 300 dpi; one-column ones exported at the same pixel width (≈610 dpi). No rescaling."
+        f"Main run {S['main']} ({S['n']} test samples, {S['n_train']} training samples); runs: "
+        f"{', '.join(short(k) for k in runs)}. Generated {datetime.now():%Y-%m-%d %H:%M}. Two-column figures at "
+        "300 dpi; one-column ones exported at the same pixel width (≈610 dpi). No rescaling."
         if lang == "en"
-        else f"Corrida principal {S['main']} (test n = {S['n']}, entrenamiento n = {S['n_train']}); corridas: "
-        f"{', '.join(short(k) for k in runs)}. Generada {datetime.now():%Y-%m-%d %H:%M}. Figuras de dos columnas a 300 dpi; las de una columna, exportadas al mismo ancho en píxeles (≈610 dpi). Sin reescalar."
+        else f"Corrida principal {S['main']} ({S['n']} muestras de test, {S['n_train']} de entrenamiento); corridas: "
+        f"{', '.join(short(k) for k in runs)}. Generada {datetime.now():%Y-%m-%d %H:%M}. Figuras de dos columnas a "
+        "300 dpi; las de una columna, exportadas al mismo ancho en píxeles (≈610 dpi). Sin reescalar."
     )
     d.text((pad, pad), title, font=font(True, size=72), fill="black")
     d.text((pad, pad + 100), sub, font=font(size=42), fill="#555555")
+    sheet.paste(gloss, (pad, pad + 200))
     y = head_h + pad
     for r, h in zip(rows, row_h):
         for c, (im, cap) in enumerate(r):

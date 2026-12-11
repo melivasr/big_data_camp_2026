@@ -78,6 +78,17 @@ TEXT = {
         "thr": r"IoU threshold $\tau$",
         "share": "Share of test parts",
         "tokens": "Generated tokens",
+        "tokens_bin": "Generated tokens (quintiles)",
+        "iter": "Iteration",
+        "smp": "samples",
+        "lev_title": "LoRA output",
+        "lev": {
+            "fail": "fails",
+            "lt10": "IoU < 0.1",
+            "10_50": "0.1–0.5",
+            "50_90": "0.5–0.9",
+            "ge90": "IoU ≥ 0.9",
+        },
         "executes": "executes",
         "fails": "fails",
         "frac": "Fraction",
@@ -120,6 +131,17 @@ TEXT = {
         "thr": r"Umbral de IoU $\tau$",
         "share": "Fracción de piezas de test",
         "tokens": "Tokens generados",
+        "tokens_bin": "Tokens generados (quintiles)",
+        "iter": "Iteración",
+        "smp": "muestras",
+        "lev_title": "Salida de LoRA",
+        "lev": {
+            "fail": "falla",
+            "lt10": "IoU < 0,1",
+            "10_50": "0,1–0,5",
+            "50_90": "0,5–0,9",
+            "ge90": "IoU ≥ 0,9",
+        },
         "executes": "ejecuta",
         "fails": "falla",
         "frac": "Fracción",
@@ -341,7 +363,7 @@ def fig_training(runs: dict, main: str, t: dict) -> None:
             marker="osD^vP"[i % 6],
             ms=2.8,
             color=C_RUNS[i % len(C_RUNS)],
-            label=f"{short(name)} (n={n})",
+            label=f"{short(name)} ({n} {t['smp']})",
         )
     ax.set(xlabel=t["epoch"], ylabel=t["ce"], title=t["val_runs"])
     ax.legend(loc="upper right")
@@ -390,7 +412,9 @@ def fig_runs(runs: dict, t: dict) -> None:
                 ax.text(
                     p, m + h + 0.015, dec(m, 2), ha="center", va="bottom", fontsize=6
                 )
-        ax.set_xticks(x, [f"{short(n)}\nn={len(runs[n]['metrics'])}" for n in names])
+        ax.set_xticks(
+            x, [f"{short(n)}\n{len(runs[n]['metrics'])} {t['smp']}" for n in names]
+        )
         ax.set(
             ylim=(0, 1.08),
             ylabel=t["exec"] if kind == "ejecuta" else t["iou"],
@@ -521,23 +545,98 @@ def fig_errors(runs: dict, main: str, t: dict) -> None:
     save(fig, "fig4_error_taxonomy")
 
 
-def fig_tokens(runs: dict, main: str, t: dict) -> None:
-    r = runs[main]
-    m = r["metrics"]
-    gen = r["gen"]["lora"]
+IOU_LEVELS = (
+    ("fail", "#BDBDBD"),
+    ("lt10", "#DEEBF7"),
+    ("10_50", "#9ECAE1"),
+    ("50_90", "#4292C6"),
+    ("ge90", "#08519C"),
+)
+
+
+def token_bins(run: dict, k: int = 5) -> dict:
+    """Salidas de LoRA agrupadas en k grupos de igual tamaño por tokens generados.
+
+    En cada grupo, la fracción que falla y la que cae en cada rango de IoU. Lo usan la figura 5 y su
+    análisis en paper_sheet.py, así los dos dicen lo mismo.
+    """
+    m = run["metrics"]
+    gen = run["gen"]["lora"]
     tok = np.array([float(gen.get(x["uid"], {}).get("n_tokens") or np.nan) for x in m])
     il = col(m, "iou_lora")
     ok = np.array([x["ejecuta_lora"] == "1" for x in m])
-    fig, ax = plt.subplots(figsize=(ONE_COL, 2.2), layout="constrained")
-    ax.scatter(
-        tok[ok], il[ok], s=10, color=C_LORA, alpha=0.75, lw=0, label=t["executes"]
+    keep = ~np.isnan(tok)
+    tok, il, ok = tok[keep], il[keep], ok[keep]
+    order = np.argsort(tok, kind="stable")
+    groups = np.array_split(
+        order, k
+    )  # cuantiles por rango: grupos de igual tamaño aun con empates
+    out = []
+    for g in groups:
+        lev = {
+            "fail": ~ok[g],
+            "lt10": ok[g] & (il[g] < 0.1),
+            "10_50": ok[g] & (il[g] >= 0.1) & (il[g] < 0.5),
+            "50_90": ok[g] & (il[g] >= 0.5) & (il[g] < 0.9),
+            "ge90": ok[g] & (il[g] >= 0.9),
+        }
+        out.append(
+            {
+                "lo": int(tok[g].min()),
+                "hi": int(tok[g].max()),
+                "n": len(g),
+                "share": {key: float(v.mean()) for key, v in lev.items()},
+            }
+        )
+    return {"bins": out, "cap": int(tok.max())}
+
+
+def fig_tokens(runs: dict, main: str, t: dict) -> None:
+    tb = token_bins(runs[main])["bins"]
+    fig, ax = plt.subplots(figsize=(ONE_COL, 2.6), layout="constrained")
+    x = np.arange(len(tb))
+    bottom = np.zeros(len(tb))
+    for key, color in IOU_LEVELS:
+        v = np.array([b["share"][key] for b in tb])
+        ax.bar(
+            x,
+            v,
+            0.72,
+            bottom=bottom,
+            color=color,
+            edgecolor="white",
+            lw=0.4,
+            label=t["lev"][key],
+        )
+        for xi, (vi, bi) in enumerate(zip(v, bottom)):
+            if vi >= 0.09:
+                ax.text(
+                    xi,
+                    bi + vi / 2,
+                    f"{100 * vi:.0f}",
+                    ha="center",
+                    va="center",
+                    fontsize=6,
+                    color="white" if key in ("50_90", "ge90") else "k",
+                )
+        bottom += v
+    for xi, b in enumerate(tb):
+        ax.text(
+            xi, 1.015, f"{b['n']} {t['smp']}", ha="center", va="bottom", fontsize=5.5
+        )
+    ax.set_xticks(x, [f"{b['lo']}–{b['hi']}" for b in tb], fontsize=6.5)
+    ax.set(xlabel=t["tokens_bin"], ylabel=t["share"], ylim=(0, 1.08))
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    h, lab = ax.get_legend_handles_labels()
+    fig.legend(
+        h[::-1],
+        lab[::-1],
+        loc="outside right center",
+        fontsize=6.5,
+        handlelength=1,
+        title=t["lev_title"],
+        title_fontsize=6.5,
     )
-    ax.scatter(
-        tok[~ok], il[~ok], s=12, marker="x", color=C_BASE, lw=0.8, label=t["fails"]
-    )
-    ax.set_xscale("log")
-    ax.set(xlabel=t["tokens"] + " (log)", ylabel=t["iou_lora"], ylim=(-0.03, 1.03))
-    ax.legend(loc="lower left")
     save(fig, "fig5_iou_vs_tokens")
 
 
@@ -568,7 +667,8 @@ def fig_hist3d(runs: dict, t: dict) -> None:
             edgecolor="k",
             linewidth=0.15,
         )
-    ax.set_yticks(range(len(names)), [short(n) for n in names])
+    ax.set_yticks(range(len(names)), [str(i + 1) for i in range(len(names))])
+    ax.set_ylabel(t["iter"], labelpad=-2)
     ax.set_xlabel(t["iou_lora"], labelpad=-2)
     ax.tick_params(pad=-2, labelsize=6)
     ax.view_init(elev=24, azim=-58)

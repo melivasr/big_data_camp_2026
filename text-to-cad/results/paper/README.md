@@ -9,7 +9,8 @@ a 300 dpi. Los anchos son los de IEEE: 3.5 in a una columna y 7.16 in a dos.
 
 - `en/`, `es/`: las 8 figuras en inglés y en español (PDF + PNG a 300 dpi) y la hoja de contacto del idioma,
   `contact_sheet_<lang>.png` (sin pérdida, ~4500 × 6600 px) y `.pdf`. Cada figura lleva debajo su título y un
-  análisis breve cuyas cifras se calculan de las corridas (`src/paper_sheet.py`).
+  análisis breve cuyas cifras se calculan de las corridas (`src/paper_sheet.py`). Bajo el título, un glosario
+  (muestras, it1–it4, IoU, LoRA, IC 95 %, McNemar, ρ, τ…).
 - `renders/`: los renders de Blender (sin texto, comunes a los dos idiomas).
 - `selected_pieces.json`: las piezas de las figuras 7 y 8 y sus STL.
 - `*/hires/` (fuera de git): las figuras al ancho en píxeles de una figura de dos columnas, para la hoja.
@@ -38,8 +39,8 @@ fija la fecha a mano. Si it5 se archiva, hay que volver a correr todo: pasa a se
 | `fig2_runs_summary` | 2 col | Tasa de ejecución (a) e IoU media (b) en test por corrida, modelo original contra LoRA, con IC 95 % por bootstrap (10 000 remuestreos). Un programa que no ejecuta cuenta con IoU 0. |
 | `fig3_iou_paired` | 2 col | it4, n = 99. (a) IoU de cada pieza con los dos modelos: LoRA mejora 75, empeora 2 y empata 22 (las dos en 0). (b) Fracción de piezas con IoU ≥ τ. |
 | `fig4_error_taxonomy` | 1 col | Resultado de cada pieza de test en it4. El modelo original falla sobre todo por llamar a API de CadQuery que no existen (60 %); el ajustado ejecuta el 83 % y sus fallas restantes son código sin cerrar (salida truncada) y fallas del kernel OCC. |
-| `fig5_iou_vs_tokens` | 1 col | IoU del modelo ajustado contra la longitud de su salida (it4). |
-| `fig6_iou_hist3d` | 1 col | Distribución de la IoU del modelo ajustado en cada corrida. |
+| `fig5_iou_vs_tokens` | 1 col | Salidas de LoRA (it4) en quintiles de tokens generados: fracción que falla o cae en cada rango de IoU. Las reconstrucciones con IoU ≥ 0,9 están en los dos quintiles más cortos (76–156 tokens: 40 % y 55 %); en el más largo (536–1024) falla el 63 % y ninguna llega a 0,5. |
+| `fig6_iou_hist3d` | 1 col | Distribución de la IoU del modelo ajustado en cada corrida (eje "Iteración": 1–4 = it1–it4). |
 | `fig7_meshes_mpl3d` | 2 col | Piezas de test de it4 elegidas por su IoU (1.00, 0.95, 0.67, 0.33) y la única en que el modelo original da una forma útil (IoU 0.07). Las tres mallas de cada pieza comparten centro y escala. |
 | `fig8_blender_renders` | 2 col | Las mismas piezas renderizadas en Blender: referencia, salida del modelo ajustado y superposición (referencia sólida dentro de la predicción translúcida). |
 
