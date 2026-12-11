@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/cadejos_logo.png" width="220" alt="CADejos team logo: a low-poly black dog with ember eyes">
+</p>
+
 # Text-to-CAD: Teaching Qwen3 to Write CadQuery
 
 **Costa Rica Big Data School 2026** · CeNAT / CNCA · December 7–11, 2026 · Hackathon final project
@@ -14,8 +18,8 @@
 
 | | |
 |---|---|
-| 🤗 **Fine-tuned model** | TODO: Hugging Face model URL |
-| 🤗 **Processed dataset** | TODO: Hugging Face dataset URL |
+| 🤗 **Hugging Face** | [BigDataCamp2026](https://huggingface.co/BigDataCamp2026) |
+
 ---
 
 ## Project description
@@ -195,6 +199,8 @@ The rest of `notebooks/` and `src/` holds the workshop exercises from the first 
 ---
 
 ## Team
+
+**CADejos**: our name mixes CAD with the *Cadejo*, the black dog with ember eyes from Costa Rican folklore.
 
 <table>
   <tr>
