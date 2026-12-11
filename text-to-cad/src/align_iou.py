@@ -81,7 +81,8 @@ def rigid(shape, rot: np.ndarray, c_from: np.ndarray, c_to: np.ndarray):
     return cq.Shape.cast(BRepBuilderAPI_Transform(shape.wrapped, tr, True).Shape())
 
 
-def aligned_ious(pred, ref) -> dict:
+def aligned_ious(pred, ref, export: str | None = None) -> dict:
+    """IoU cruda, con centro de masa y alineada. Con export, guarda en ese STL la predicción alineada."""
     from cad_exec import _iou
 
     cp, ip = mass_props(pred)
@@ -95,14 +96,23 @@ def aligned_ious(pred, ref) -> dict:
     _, ep = np.linalg.eigh(ip)
     _, er = np.linalg.eigh(ir)
     inertia = [
-        _iou(rigid(pred, r, cp, cr), ref)
+        (_iou(rigid(pred, r, cp, cr), ref), r)
         for s in itertools.product((1, -1), repeat=3)
         if np.linalg.det(r := er @ np.diag(s) @ ep.T) > 0
     ]
+    best_in, r_in = max(inertia, key=lambda x: x[0])
     out["iou_rot24"] = best24
-    out["iou_inercia"] = max(inertia)
-    out["iou_alineada"] = max(best24, out["iou_inercia"])
+    out["iou_inercia"] = best_in
+    out["iou_alineada"] = max(best24, best_in)
     out["giro_90"] = int(not np.allclose(r24, np.eye(3)))
+    if (
+        export
+    ):  # la orientación que da la IoU alineada, para dibujarla (paper_render.py)
+        import cadquery as cq
+
+        best = r24 if best24 >= best_in else r_in
+        Path(export).parent.mkdir(parents=True, exist_ok=True)
+        cq.exporters.export(cq.Workplane().add(rigid(pred, best, cp, cr)), export)
     return out
 
 
@@ -137,7 +147,9 @@ def _worker() -> None:
         if not job.get(name):
             continue
         try:
-            r = aligned_ious(pred, solid(job[name]))
+            r = aligned_ious(
+                pred, solid(job[name]), job.get("export") if name == "ref" else None
+            )
             out.update({k if name == "ref" else f"{k}_nula": v for k, v in r.items()})
         except Exception as e:  # noqa: BLE001 - OCC puede fallar en la intersección
             out[f"error_{name}"] = f"{type(e).__name__}: {e}"[:200]
@@ -186,6 +198,33 @@ def mean_ci(
     )
 
 
+def export_aligned(args) -> None:
+    rows = {r["uid"]: r for r in load_split("test", args.data_dir)}
+    src = (
+        Path(args.gen) if args.gen else RESULTS / "runs" / args.run / "test_lora.jsonl"
+    )
+    gen = {g["uid"]: g for g in read_jsonl(src)}
+    out_dir = Path(args.export_dir)
+    jobs = [
+        {
+            "code": extract_code(gen[u]["output"]),
+            "ref": reference_code(rows[u]),
+            "no_repair": args.no_repair,
+            "export": str((out_dir / f"{u}.stl").resolve()),
+        }
+        for u in args.export
+    ]
+    with ThreadPoolExecutor(args.n_jobs) as ex:
+        res = list(ex.map(lambda j: run_job(j, args.timeout), jobs))
+    summary = {
+        u: round(o.get("iou_alineada", 0.0), 4) for u, o in zip(args.export, res)
+    }
+    (out_dir / "iou_alineada.json").write_text(
+        json.dumps(summary, indent=1), encoding="utf-8"
+    )
+    print(summary)
+
+
 def main():
     if "--worker" in sys.argv:
         return _worker()
@@ -206,7 +245,20 @@ def main():
     )
     ap.add_argument("--n_jobs", type=int, default=8)
     ap.add_argument("--timeout", type=float, default=600.0)
+    ap.add_argument(
+        "--gen",
+        help="jsonl de salidas a usar en vez de results/runs/<run>/test_<tag>.jsonl",
+    )
+    ap.add_argument(
+        "--export",
+        nargs="+",
+        metavar="UID",
+        help="solo exporta la predicción alineada de esas piezas (LoRA) a --export_dir/<uid>.stl",
+    )
+    ap.add_argument("--export_dir", default=None)
     args = ap.parse_args()
+    if args.export:
+        return export_aligned(args)
 
     d = RESULTS / "runs" / args.run
     rows = load_split("test", args.data_dir)

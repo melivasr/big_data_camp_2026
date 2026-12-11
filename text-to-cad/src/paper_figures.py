@@ -101,6 +101,12 @@ TEXT = {
         "no_exec": "code\nerror",
         "overlay": "Overlay",
         "lora_short": "LoRA",
+        "overlay_aligned": "Aligned overlay",
+        "raw": "Raw IoU",
+        "aligned": "Aligned IoU",
+        "null": "Aligned, null (other part)",
+        "turned": "better after a 90° turn",
+        "same": "other parts",
         "cat": {
             "exec": "Valid code: builds a solid",
             "exec_hi": "Executes, IoU ≥ 0.5",
@@ -150,6 +156,12 @@ TEXT = {
         "no_exec": "error en\nel código",
         "overlay": "Superposición",
         "lora_short": "LoRA",
+        "overlay_aligned": "Superposición alineada",
+        "raw": "IoU cruda",
+        "aligned": "IoU alineada",
+        "null": "Alineada, nula (otra pieza)",
+        "turned": "mejora al girar 90°",
+        "same": "resto de piezas",
         "cat": {
             "exec": "Código válido: genera un sólido",
             "exec_hi": "Ejecuta, IoU ≥ 0,5",
@@ -292,9 +304,28 @@ def run_order(d: Path) -> tuple:
     return (0, 0, d.name)
 
 
+def has_pieces(run: dict) -> bool:
+    """Trae salidas generadas (test_*.jsonl, fuera de git) o la IoU alineada que se calcula con ellas."""
+    return bool(run["gen"]["lora"]) or (run["dir"] / "iou_alineada.csv").exists()
+
+
 def default_main(runs: dict) -> str | None:
-    """La corrida principal: la última, que es la de más datos (molab con todo el conjunto de entrenamiento)."""
-    return list(runs)[-1] if runs else None
+    """La corrida principal: la de más muestras entre las que tienen datos por pieza (salidas e IoU alineada).
+
+    Las corridas de A100 y molab solo archivan métricas, así que todas las figuras se arman con la misma
+    corrida (M5-3500) y las de A100 y molab entran en las que comparan corridas.
+    """
+    if not runs:  # --montage no carga corridas
+        return None
+    full = [k for k, r in runs.items() if has_pieces(r)]
+    if not full:
+        return list(runs)[-1] if runs else None
+    return max(full, key=lambda k: runs[k]["meta"].get("n_train") or 0)
+
+
+def outcome_run(runs: dict) -> str:
+    """La corrida de la figura de resultados por pieza: la de más muestras de entrenamiento (molab-93k)."""
+    return max(runs, key=lambda k: runs[k]["meta"].get("n_train") or 0)
 
 
 def default_gen(runs: dict, main: str) -> str:
@@ -358,6 +389,17 @@ def history(log: dict) -> tuple[np.ndarray, np.ndarray]:
         ],
         dtype=float,
     )
+    lr0 = log.get("args", {}).get("lr")
+    if len(tr) and np.isnan(tr[:, 3]).all() and lr0:
+        # MLX no registra la tasa por paso: se reconstruye el calendario configurado, igual al de la A100
+        # (calentamiento lineal del 5 % de los pasos y decaimiento coseno hasta 0).
+        total = tr[:, 4].max()
+        warm = np.ceil(0.05 * total)
+        st = tr[:, 4]
+        cos = 0.5 * (
+            1 + np.cos(np.pi * np.clip(st - warm, 0, None) / max(total - warm, 1))
+        )
+        tr[:, 3] = np.where(st < warm, lr0 * st / warm, lr0 * cos)
     ev = np.array(
         [
             (h["epoch"], h["eval_loss"], h["step"])
@@ -441,6 +483,11 @@ def fig_training(runs: dict, main: str, t: dict) -> None:
     ax = axs[2]
     ax.plot(tr[:, 4], tr[:, 2], color=C_REF, lw=0.8)
     ax.set(xlabel=t["step"], ylabel=t["grad"], ylim=(0, None), title=short(main))
+    if np.isnan(
+        tr[:, 2]
+    ).all():  # MLX no registra la norma del gradiente: el eje queda solo para la tasa
+        ax.set_ylabel("")
+        ax.set_yticks([])
     ax2 = ax.twinx()
     ax2.spines["right"].set_visible(True)
     ax2.plot(tr[:, 4], tr[:, 3], color=C_LORA, lw=1.2)
@@ -550,23 +597,113 @@ def fig_iou_paired(runs: dict, main: str, t: dict) -> None:
     save(fig, "fig3_iou_paired")
 
 
+def load_aligned(run: dict) -> list[dict] | None:
+    p = run["dir"] / "iou_alineada.csv"
+    if not p.exists():
+        return None
+    with open(p, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def fig_aligned(runs: dict, main: str, t: dict) -> None:
+    """IoU cruda contra IoU alineada (align_iou.py): por pieza en la corrida principal y por corrida."""
+    rows = load_aligned(runs[main])
+    if rows is None:
+        return
+
+    def v(rs, k, tag):
+        return np.array([float(x[k] or 0) for x in rs if x["modelo"] == tag])
+
+    fig, axs = plt.subplots(
+        1, 2, figsize=(TWO_COL, 2.6), layout="constrained", width_ratios=(1, 1.35)
+    )
+    ax = axs[0]
+    raw, ali = v(rows, "iou_cruda", "lora"), v(rows, "iou_alineada", "lora")
+    rot = v(rows, "iou_rot24", "lora")
+    turned = np.array([x["giro_90"] == "1" for x in rows if x["modelo"] == "lora"]) & (
+        rot - raw > 0.1
+    )
+    for mask, c, lab in ((turned, C_BASE, t["turned"]), (~turned, C_LORA, t["same"])):
+        ax.scatter(
+            raw[mask],
+            ali[mask],
+            s=10,
+            color=c,
+            alpha=0.8,
+            lw=0,
+            label=f"{lab} ({mask.sum()})",
+        )
+    ax.plot([0, 1], [0, 1], color="k", lw=0.6, ls="--")
+    ax.set(
+        xlim=(-0.03, 1.03),
+        ylim=(-0.03, 1.03),
+        xlabel=t["raw"],
+        ylabel=t["aligned"],
+        aspect="equal",
+        title=f"LoRA {short(main)}",
+    )
+    ax.legend(loc="lower right", handletextpad=0.2)
+    panel(ax, "a")
+
+    ax = axs[1]
+    groups = [(f"{t['base']}\n{short(main)}", rows, "base")] + [
+        (f"LoRA\n{short(k)}", r_a, "lora")
+        for k, r in runs.items()
+        if (r_a := load_aligned(r)) is not None
+    ]
+    x = np.arange(len(groups))
+    w = 0.27
+    for j, (key, c, lab) in enumerate(
+        (
+            ("iou_cruda", C_REF, t["raw"]),
+            ("iou_alineada", C_LORA, t["aligned"]),
+            ("iou_alineada_nula", "#BDBDBD", t["null"]),
+        )
+    ):
+        means, lo, hi = [], [], []
+        for _, rs, tag in groups:
+            vv = v(rs, key, tag)
+            a, b = bootstrap_ci(vv)
+            means.append(vv.mean())
+            lo.append(vv.mean() - a)
+            hi.append(b - vv.mean())
+        pos = x + (j - 1) * w
+        ax.bar(
+            pos,
+            means,
+            w,
+            color=c,
+            label=lab,
+            yerr=[lo, hi],
+            capsize=2,
+            error_kw={"lw": 0.6},
+        )
+        for p_, m_, h_ in zip(pos, means, hi):
+            ax.text(
+                p_, m_ + h_ + 0.015, dec(m_, 2), ha="center", va="bottom", fontsize=5.5
+            )
+    ax.set_xticks(x, [g[0] for g in groups], fontsize=6.5)
+    ax.set(ylim=(0, 1.0), ylabel=t["iou"])
+    ax.legend(loc="upper left", fontsize=6)
+    panel(ax, "b")
+    save(fig, "fig3b_iou_aligned")
+
+
 C_FAIL = "#616161"  # fallas: x de la figura 5
 
 FIG4_COLORS = {"exec": CAT_COLORS["exec_hi"], "fail": "#9E9E9E"}
 
 
 def fig_errors(runs: dict, main: str, t: dict) -> None:
-    """Resultado por pieza en todas las corridas: código válido (genera un sólido) o falla (cualquier error).
+    """Resultado por pieza: código válido (genera un sólido) o falla (cualquier error).
 
-    La primera fila es el modelo original de la corrida principal; las demás, el modelo ajustado de cada
-    corrida (A100, Mac M5 y molab), para ver todos los resultados en una sola figura.
+    Solo dos barras: el modelo original y LoRA en la corrida `main` (la de más datos, molab-93k).
     """
-    rows = [(t["base"], runs[main]["metrics"], "base")] + [
-        (f"LoRA {short(k)}", r["metrics"], "lora") for k, r in runs.items()
+    rows = [
+        (t["base"], runs[main]["metrics"], "base"),
+        (f"LoRA {short(main)}", runs[main]["metrics"], "lora"),
     ]
-    fig, ax = plt.subplots(
-        figsize=(ONE_COL, 0.75 + 0.2 * len(rows)), layout="constrained"
-    )
+    fig, ax = plt.subplots(figsize=(ONE_COL, 1.3), layout="constrained")
     for y, (_, m, tag) in enumerate(rows):
         ok = np.mean([x[f"ejecuta_{tag}"] == "1" for x in m])
         left = 0.0
@@ -748,6 +885,11 @@ def select_pieces(
     runs: dict, main: str, since: float | None, targets=(1.0, 0.9, 0.65, 0.35)
 ) -> list[dict]:
     r = runs[main]
+    ali = {
+        x["uid"]: float(x["iou_alineada"] or 0)
+        for x in (load_aligned(r) or [])
+        if x["modelo"] == "lora"
+    }
     cand = []
     for m in r["metrics"]:
         if m["ejecuta_lora"] != "1":
@@ -772,6 +914,12 @@ def select_pieces(
                 )
                 if m["ejecuta_base"] == "1"
                 else None,
+                "lora_aligned": al
+                if (
+                    al := OUTPUTS / "stl" / "test_lora_alineada" / f"{m['uid']}.stl"
+                ).exists()
+                else None,
+                "iou_aligned": ali.get(m["uid"]),
             }
         )
     con_base = [c for c in cand if c["base"]]
@@ -927,8 +1075,10 @@ def montage(t: dict, kind: str = "lora") -> None:
     rdir = OUT / "renders"
     ov = "overlay" if kind == "lora" else "overlay_base"
     rows = (("gt", t["ref"]), (kind, t[kind]), (ov, t["overlay"]))
+    if kind == "lora" and any(p.get("lora_aligned") for p in sel):
+        rows += (("overlay_aligned", t["overlay_aligned"]),)
     fig, axs = plt.subplots(
-        len(rows), len(sel), figsize=(TWO_COL, 4.6), layout="constrained"
+        len(rows), len(sel), figsize=(TWO_COL, 1.55 * len(rows)), layout="constrained"
     )
     for i, p in enumerate(sel):
         for j, (k, title) in enumerate(rows):
@@ -939,11 +1089,12 @@ def montage(t: dict, kind: str = "lora") -> None:
                 ax.imshow(plt.imread(img))
             if j == 0:
                 ax.set_title(f"#{p['uid']}", fontsize=7.5)
-            elif k == kind:
+            elif k in (kind, "overlay_aligned"):
+                iou_k = p["iou_aligned"] if k == "overlay_aligned" else p[f"iou_{kind}"]
                 ax.text(
                     0.5,
                     -0.04,
-                    f"IoU = {dec(p[f'iou_{kind}'], 2)}",
+                    f"IoU = {dec(iou_k, 2)}" if iou_k is not None else "",
                     ha="center",
                     va="top",
                     transform=ax.transAxes,
@@ -986,9 +1137,10 @@ def fig_a100_vs_m5(t: dict) -> None:
         (a, "overlay", f"{t['overlay']}\nA100", None),
         (m, "lora", f"{t['lora_short']}\nMac M5 (M5-3500)", "iou_lora_m5"),
         (m, "overlay", f"{t['overlay']}\nMac M5", None),
+        (m, "overlay_aligned", f"{t['overlay_aligned']}\nMac M5", "iou_alineada_m5"),
     )
     fig, axs = plt.subplots(
-        len(rows), len(sel), figsize=(TWO_COL, 7.2), layout="constrained"
+        len(rows), len(sel), figsize=(TWO_COL, 8.6), layout="constrained"
     )
     for i, p in enumerate(sel):
         for j, (d, k, title, key) in enumerate(rows):
@@ -1032,6 +1184,10 @@ def renders_ready() -> bool:
         (OUT / "renders" / f"{u}_{k}.png").exists()
         for u in uids
         for k in ("gt", "lora", "overlay", "base", "overlay_base")
+    ) and all(
+        (OUT / "renders" / f"{p['uid']}_overlay_aligned.png").exists()
+        for p in json.loads(sel.read_text(encoding="utf-8"))["pieces"]
+        if p.get("lora_aligned")
     )
 
 
@@ -1081,7 +1237,8 @@ def main():
             fig_training(runs, main_run, t)
             fig_runs(runs, t)
             fig_iou_paired(runs, main_run, t)
-            fig_errors(runs, main_run, t)
+            fig_aligned(runs, main_run, t)
+            fig_errors(runs, outcome_run(runs), t)
             fig_tokens(runs, gen_run, t)
             # la figura 6 (histograma 3D) ya no va en el artículo; la 7 son los renders del original
             select_pieces(runs, gen_run, since)
