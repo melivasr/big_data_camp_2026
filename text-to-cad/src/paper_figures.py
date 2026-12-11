@@ -914,12 +914,17 @@ def fig_meshes(pieces: list[dict], t: dict) -> None:
 # --------------------------------------------------------------------------- montaje de Blender
 
 
-def montage(t: dict) -> None:
+def montage(t: dict, kind: str = "lora") -> None:
+    """Renders de Blender: referencia, salida del modelo y superposición.
+
+    kind="lora" arma la figura 8 (modelo ajustado) y kind="base" la 7 (modelo original), con las mismas piezas.
+    """
     sel = json.loads((OUT / "selected_pieces.json").read_text(encoding="utf-8"))[
         "pieces"
     ]
     rdir = OUT / "renders"
-    rows = (("gt", t["ref"]), ("lora", t["lora"]), ("overlay", t["overlay"]))
+    ov = "overlay" if kind == "lora" else "overlay_base"
+    rows = (("gt", t["ref"]), (kind, t[kind]), (ov, t["overlay"]))
     fig, axs = plt.subplots(
         len(rows), len(sel), figsize=(TWO_COL, 4.6), layout="constrained"
     )
@@ -932,11 +937,11 @@ def montage(t: dict) -> None:
                 ax.imshow(plt.imread(img))
             if j == 0:
                 ax.set_title(f"#{p['uid']}", fontsize=7.5)
-            elif k == "lora":
+            elif k == kind:
                 ax.text(
                     0.5,
                     -0.04,
-                    f"IoU = {dec(p['iou_lora'], 2)}",
+                    f"IoU = {dec(p[f'iou_{kind}'], 2)}",
                     ha="center",
                     va="top",
                     transform=ax.transAxes,
@@ -953,7 +958,7 @@ def montage(t: dict) -> None:
                     transform=ax.transAxes,
                     fontsize=8,
                 )
-    save(fig, "fig8_blender_renders")
+    save(fig, "fig8_blender_renders" if kind == "lora" else "fig7_blender_base")
 
 
 def renders_ready() -> bool:
@@ -964,7 +969,7 @@ def renders_ready() -> bool:
     return all(
         (OUT / "renders" / f"{u}_{k}.png").exists()
         for u in uids
-        for k in ("gt", "lora", "overlay")
+        for k in ("gt", "lora", "overlay", "base", "overlay_base")
     )
 
 
@@ -1016,10 +1021,11 @@ def main():
             fig_iou_paired(runs, main_run, t)
             fig_errors(runs, main_run, t)
             fig_tokens(runs, gen_run, t)
-            fig_hist3d(runs, t)
-            fig_meshes(select_pieces(runs, gen_run, since), t)
+            # la figura 6 (histograma 3D) ya no va en el artículo; la 7 son los renders del original
+            select_pieces(runs, gen_run, since)
         if args.montage or renders_ready():
-            montage(t)
+            montage(t, "base")
+            montage(t, "lora")
         else:
             print(
                 "  (faltan renders de Blender: fig8 queda pendiente; ver paper_render.py)"

@@ -6,7 +6,7 @@ las corridas de `results/runs/` y de las mallas STL de la última evaluación en
 (`m5-it2-n400`, `m5-it2-n3500`, de la rama `feature/M5`, commit bb5872e) y las de Alejandro en molab
 (RTX PRO 6000, PEFT), molab-3500 y molab-93k (`20261211-0525-molab-m5` y `20261211-0618-molab-completo`, todo
 el train filtrado en 1 época); el smoke se excluye. La **corrida principal es molab-93k** (todo el conjunto de entrenamiento, RTX PRO 6000 Blackwell): de ella salen
-las figuras 1(a) y 1(c), 3 y 4. La figura 4 muestra además el resultado de LoRA en todas las corridas, en dos
+las figuras 1(a) y 1(c), 3 y 4. El histograma 3D (antigua figura 6) ya no va en el artículo, y las figuras de mallas pasan a ser renders de Blender del modelo original (`fig7_blender_base`) y de LoRA (`fig8_blender_renders`), con las mismas piezas: las de test en las que el original también ejecuta. La figura 4 muestra además el resultado de LoRA en todas las corridas, en dos
 categorías: código válido (genera un sólido) o falla. Las figuras 5, 7 y 8 necesitan las salidas generadas
 (`test_*.jsonl`) y las mallas STL, que las carpetas de molab no traen; por eso usan **M5-3500**, que tiene las
 mismas 50 piezas de test (`--gen-run` para elegir otra). Cuando molab archive sus `test_*.jsonl`, esas

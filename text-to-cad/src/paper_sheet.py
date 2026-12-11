@@ -41,7 +41,7 @@ FIGS = [
     "fig4_error_taxonomy",
     "fig5_iou_vs_tokens",
     "fig6_iou_hist3d",
-    "fig7_meshes_mpl3d",
+    "fig7_blender_base",
     "fig8_blender_renders",
 ]
 
@@ -451,15 +451,16 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 ),
             ),
             (
-                "Mallas de referencia, del modelo original y de LoRA (matplotlib 3D).",
+                "Renders de Blender: referencia, modelo original y superposición.",
                 f"Las {len(S['pieces'])} piezas de test de {S['gen']} en las que el modelo original también "
-                "ejecuta, para comparar la referencia, el original y LoRA. IoU del original: "
+                "ejecuta, renderizadas con Cycles igual que en la figura siguiente: en la superposición la referencia "
+                "es el sólido gris dentro de la salida del original, translúcida (naranja). IoU del original: "
                 + ", ".join(n(x["iou_base"], 2) for x in S["pieces"])
                 + "; con LoRA: "
                 + ", ".join(n(x["iou_lora"], 2) for x in S["pieces"])
-                + ". Las tres mallas de cada pieza comparten centro y escala, así se ven los errores de tamaño y "
-                "de posición. Aun cuando ejecuta, el original no se parece a la referencia; LoRA acierta mejor la "
-                "forma, aunque no siempre el tamaño." + gen_es,
+                + " (figura siguiente). Las mallas de cada pieza comparten centro y escala, así se ven los errores "
+                "de tamaño y de posición. Aun cuando ejecuta, el original no se parece a la referencia; LoRA acierta "
+                "mejor la forma, aunque no siempre el tamaño." + gen_es,
             ),
             (
                 "Renders de Blender: referencia, LoRA y superposición.",
@@ -547,15 +548,16 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
         ),
         (
-            "Reference, base and LoRA meshes (matplotlib 3D).",
+            "Blender renders: reference, base model and overlay.",
             f"The {len(S['pieces'])} test parts of {S['gen']} on which the base model also executes, to compare "
-            "the reference, the base model and LoRA. Base IoU: "
+            "rendered with Cycles as in the next figure: in the overlay the reference is the solid gray inside the "
+            "translucent (orange) base output. Base IoU: "
             + ", ".join(n(x["iou_base"], 2) for x in S["pieces"])
             + "; LoRA: "
             + ", ".join(n(x["iou_lora"], 2) for x in S["pieces"])
-            + ". The three meshes of each part share centre and scale, so size and position errors are visible. Even "
-            "when it executes, the base model does not resemble the reference; LoRA gets the shape closer, though not "
-            "always the size." + gen_en,
+            + " (next figure). The meshes of each part share centre and scale, so size and position errors are "
+            "visible. Even when it executes, the base model does not resemble the reference; LoRA gets the shape "
+            "closer, though not always the size." + gen_en,
         ),
         (
             "Blender renders: reference, LoRA and overlay.",
@@ -630,23 +632,20 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
     m5 = [k for k in names if k.startswith("m5-")]
     k = len(a100)
     sizes = ", ".join(f"{short(r)}: {S['runs'][r]['n_train']}" for r in a100)
-    pos = {r: i + 1 for i, r in enumerate(names)}
     m5_es = m5_en = None
     if m5:
-        lbl = " y ".join(f"{short(r)} ({pos[r]})" for r in m5)
-        lbl_en = " and ".join(f"{short(r)} ({pos[r]})" for r in m5)
         m5_es = (
             f"{', '.join(short(r) for r in m5)}:",
             (
                 f"réplicas de it2 en una Mac M5 con MLX, mismos datos e hiperparámetros, con "
-                f"{' y '.join(str(S['runs'][r]['n_train']) for r in m5)} muestras de entrenamiento; en la figura 6, {lbl}."
+                f"{' y '.join(str(S['runs'][r]['n_train']) for r in m5)} muestras de entrenamiento."
             ),
         )
         m5_en = (
             f"{', '.join(short(r) for r in m5)}:",
             (
                 f"replicas of it2 on a Mac M5 with MLX, same data and hyperparameters, with "
-                f"{' and '.join(str(S['runs'][r]['n_train']) for r in m5)} training samples; in figure 6, {lbl_en}."
+                f"{' and '.join(str(S['runs'][r]['n_train']) for r in m5)} training samples."
             ),
         )
     if lang == "es":
@@ -661,7 +660,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
             (
                 f"it1–it{k}:",
                 (
-                    f"corridas sucesivas del pipeline en la A100 (iteraciones 1–{k} en la figura 6). Muestras de "
+                    f"corridas sucesivas del pipeline en la A100. Muestras de "
                     f"entrenamiento: {sizes}. {S['main']} es la corrida principal."
                 ),
             ),
@@ -674,9 +673,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
                         + " y ".join(
                             f"{S['runs'][r]['n_train']:,}".replace(",", " ") for r in ml
                         )
-                        + " muestras; la mayor es todo el conjunto de entrenamiento filtrado, 1 época. En la figura 6, "
-                        + " y ".join(f"{short(r)} ({pos[r]})" for r in ml)
-                        + ".",
+                        + " muestras; la mayor es todo el conjunto de entrenamiento filtrado, 1 época.",
                     )
                 ]
                 if ml
@@ -743,7 +740,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
         (
             f"it1–it{k}:",
             (
-                f"successive pipeline runs on the A100 (iterations 1–{k} in figure 6). Training samples: {sizes}. "
+                f"successive pipeline runs on the A100. Training samples: {sizes}. "
                 f"{S['main']} is the main run."
             ),
         ),
@@ -754,9 +751,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
                     f"{', '.join(short(r) for r in ml)}:",
                     "runs on molab (RTX PRO 6000 GPU, PEFT as on the A100) with "
                     + " and ".join(num_en(S["runs"][r]["n_train"]) for r in ml)
-                    + " samples; the largest is the whole filtered training set, 1 epoch. In figure 6, "
-                    + " and ".join(f"{short(r)} ({pos[r]})" for r in ml)
-                    + ".",
+                    + " samples; the largest is the whole filtered training set, 1 epoch.",
                 )
             ]
             if ml
@@ -856,9 +851,9 @@ def build(
     pad, gap = 70, 90
     label = "Figure" if lang == "en" else "Figura"
     blocks = []
-    for i, name in items:
+    for k, (i, name) in enumerate(items):
         title, body = caps[i]
-        cap = caption_block(f"{label} {i + 1}. {title}", body, cell)
+        cap = caption_block(f"{label} {k + 1}. {title}", body, cell)
         blocks.append((imgs[name], cap))
     rows = [blocks[k : k + 2] for k in range(0, len(blocks), 2)]
     row_h = [max(im.height + 40 + cap.height for im, cap in r) for r in rows]
