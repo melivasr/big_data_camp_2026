@@ -22,6 +22,8 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.lines
+import matplotlib.patheffects
 import matplotlib.pyplot as plt
 import matplotlib.ticker
 import numpy as np
@@ -86,7 +88,7 @@ TEXT = {
         "executes": "executes",
         "fails": "fails",
         "frac": "Fraction",
-        "no_exec": "does not\nexecute",
+        "no_exec": "code\nerror",
         "overlay": "Overlay",
         "cat": {
             "exec_hi": "Executes, IoU ≥ 0.5",
@@ -132,7 +134,7 @@ TEXT = {
         "executes": "ejecuta",
         "fails": "falla",
         "frac": "Fracción",
-        "no_exec": "no\nejecuta",
+        "no_exec": "error en\nel código",
         "overlay": "Superposición",
         "cat": {
             "exec_hi": "Ejecuta, IoU ≥ 0,5",
@@ -727,6 +729,19 @@ def frame(paths: list[Path | None]) -> tuple[np.ndarray, float]:
 def draw_mesh(ax, path: Path | None, color: str, label: str, fr) -> None:
     ax.set_axis_off()
     if path is None:
+        # x roja detrás y el texto negro encima, con un halo blanco fino para que se lea
+        for xs in ((0.36, 0.64), (0.64, 0.36)):
+            ax.add_artist(
+                matplotlib.lines.Line2D(
+                    xs,
+                    (0.34, 0.66),
+                    transform=ax.transAxes,
+                    color="#D62728",
+                    lw=3.2,
+                    solid_capstyle="round",
+                    zorder=1,
+                )
+            )
         ax.text2D(
             0.5,
             0.5,
@@ -734,8 +749,13 @@ def draw_mesh(ax, path: Path | None, color: str, label: str, fr) -> None:
             ha="center",
             va="center",
             transform=ax.transAxes,
-            fontsize=7,
-            color=C_REF,
+            fontsize=7.5,
+            fontweight="bold",
+            color="black",
+            zorder=2,
+            path_effects=[
+                matplotlib.patheffects.withStroke(linewidth=1.6, foreground="white")
+            ],
         )
         return
     mesh = trimesh.load_mesh(path)
