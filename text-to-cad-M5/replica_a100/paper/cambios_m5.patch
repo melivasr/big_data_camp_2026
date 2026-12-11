@@ -9,6 +9,119 @@
      return run.split("-", 1)[-1]
  
  
+@@ -324,7 +326,7 @@
+ 
+ 
+ def fig_training(runs: dict, main: str, t: dict) -> None:
+-    fig, axs = plt.subplots(1, 3, figsize=(TWO_COL, 2.1), layout="constrained")
++    fig, axs = plt.subplots(1, 2, figsize=(TWO_COL, 2.1), layout="constrained")
+     tr, ev = history(runs[main]["log"])
+     ax = axs[0]
+     ax.plot(tr[:, 0], tr[:, 1], color=C_LORA, alpha=0.45, lw=0.8, label=t["train"])
+@@ -359,17 +361,6 @@
+     ax.legend(loc="upper right")
+     panel(ax, "b")
+ 
+-    ax = axs[2]
+-    ax.plot(tr[:, 4], tr[:, 2], color=C_REF, lw=0.8)
+-    ax.set(xlabel=t["step"], ylabel=t["grad"], ylim=(0, None), title=short(main))
+-    ax2 = ax.twinx()
+-    ax2.spines["right"].set_visible(True)
+-    ax2.plot(tr[:, 4], tr[:, 3], color=C_LORA, lw=1.2)
+-    ax2.set_ylabel(t["lr"], color=C_LORA)
+-    ax2.tick_params(axis="y", colors=C_LORA)
+-    ax2.ticklabel_format(axis="y", style="sci", scilimits=(0, 0))
+-    ax2.set_ylim(0, None)
+-    panel(ax, "c")
+     save(fig, "fig1_training")
+ 
+ 
+@@ -377,8 +368,9 @@
+     names = list(runs)
+     x = np.arange(len(names))
+     w = 0.38
+-    fig, axs = plt.subplots(1, 2, figsize=(TWO_COL, 2.1), layout="constrained")
+-    for k, (ax, kind) in enumerate(zip(axs, ("ejecuta", "iou"))):
++    fig, ax0 = plt.subplots(1, 1, figsize=(TWO_COL, 2.1), layout="constrained")
++    axs = [ax0]
++    for k, (ax, kind) in enumerate(zip(axs, ("iou",))):
+         for j, (tag, c) in enumerate((("base", C_BASE), ("lora", C_LORA))):
+             means, lo, hi = [], [], []
+             for name in names:
+@@ -410,7 +402,6 @@
+             ylabel=t["exec"] if kind == "ejecuta" else t["iou"],
+             xlabel=t["run"],
+         )
+-        panel(ax, "ab"[k])
+     fig.legend(*axs[0].get_legend_handles_labels(), loc="outside upper center", ncols=2)
+     save(fig, "fig2_runs_summary")
+ 
+@@ -418,8 +409,7 @@
+ def fig_iou_paired(runs: dict, main: str, t: dict) -> None:
+     m = runs[main]["metrics"]
+     ib, il = col(m, "iou_base"), col(m, "iou_lora")
+-    fig, axs = plt.subplots(1, 2, figsize=(TWO_COL, 2.6), layout="constrained")
+-    ax = axs[0]
++    fig, ax = plt.subplots(1, 1, figsize=(ONE_COL, 3.0), layout="constrained")
+     rng = np.random.default_rng(0)
+     jit = lambda v: np.clip(v + rng.uniform(-0.008, 0.008, len(v)), 0, 1)
+     for mask, c, lab in (
+@@ -445,24 +435,6 @@
+         aspect="equal",
+     )
+     ax.legend(loc="center right", handletextpad=0.2)
+-    panel(ax, "a")
+-
+-    ax = axs[1]
+-    grid = np.linspace(0, 1, 401)
+-    for v, c, lab in ((ib, C_BASE, t["base"]), (il, C_LORA, t["lora"])):
+-        ax.plot(
+-            grid,
+-            [(v >= g).mean() for g in grid],
+-            color=c,
+-            lw=1.4,
+-            label=lab,
+-            drawstyle="steps-post",
+-        )
+-    ax.set_xlabel(t["thr"])
+-    ax.set_ylabel(r"$P(\mathrm{IoU} \geq \tau)$")
+-    ax.set(xlim=(0, 1), ylim=(0, 1.02))
+-    ax.legend(loc="upper right")
+-    panel(ax, "b")
+     save(fig, "fig3_iou_paired")
+ 
+ 
+@@ -685,7 +657,12 @@
+                 else None,
+             }
+         )
+-    chosen = []
++    con_base = [c for c in cand if c["base"]]
++    if con_base:  # las tres mallas de cada pieza, para comparar
++        chosen = sorted(con_base, key=lambda c: -c["iou_lora"])[:5]
++        targets = ()
++    else:
++        chosen = []
+     for tgt in targets:
+         pool = [
+             c for c in cand if c not in chosen and abs(c["iou_lora"] - tgt) <= 0.06
+@@ -699,7 +676,7 @@
+             max(pool, key=lambda c: c["faces"])
+         )  # la pieza más compleja dentro del rango
+     both = [c for c in cand if c["base"] and c not in chosen]
+-    if both:  # la que mejor le sale al modelo original, para que su fila no quede vacía
++    if both and targets:  # la que mejor le sale al modelo original, para que su fila no quede vacía
+         chosen.append(max(both, key=lambda c: (c["iou_base"], c["faces"])))
+     sel = [
+         {
+@@ -913,7 +890,6 @@
+             fig_iou_paired(runs, main_run, t)
+             fig_errors(runs, main_run, t)
+             fig_tokens(runs, main_run, t)
+-            fig_hist3d(runs, t)
+             fig_meshes(select_pieces(runs, main_run, since), t)
+         if args.montage or renders_ready():
+             montage(t)
 --- a/text-to-cad/src/paper_sheet.py
 +++ b/text-to-cad/src/paper_sheet.py
 @@ -250,7 +250,7 @@
@@ -20,15 +133,99 @@
              if small is not None
              else ""
          )
-@@ -262,8 +262,9 @@
+@@ -262,20 +262,17 @@
                      f"en el primer cuarto de época y termina en torno a {n(S['tr_end'], 2)}. La de validación sigue bajando "
                      f"hasta el final y su mínimo ({n(S['best_val'])}) cae en la época {n(S['best_epoch'], 2)} de "
                      f"{n(S['epochs'], 0)}: no hay señales de sobreajuste. Mejor pérdida de validación por corrida: {vals}."
 -                    f"{data_s} La norma del gradiente llega a {n(S['grad_max'], 1)} en el calentamiento y luego se queda "
 -                    f"cerca de {n(S['grad_med'], 2)}; la tasa de aprendizaje sigue el calentamiento del 5 % hasta {lr} y el "
-+                    f"{data_s}" + (f" La norma del gradiente llega a {n(S['grad_max'], 1)} en el calentamiento y luego se queda "
-+                    f"cerca de {n(S['grad_med'], 2)};" if np.isfinite(S['grad_max']) else " MLX no registra la norma del gradiente;")
-+                    + f" la tasa de aprendizaje sigue el calentamiento del 5 % hasta {lr} y el "
-                     "decaimiento coseno configurados."
+-                    "decaimiento coseno configurados."
++                    f"{data_s}"
                  ),
              ),
+             (
+-                "Tasa de ejecución e IoU media por corrida.",
++                "IoU media por corrida.",
+                 (
+-                    f"El ajuste convierte un modelo cuyos programas casi nunca corren (ejecuta el {f(S['exec_b'])} en "
+-                    f"{S['main']}) en uno que ejecuta el {f(S['exec_l'])} de las piezas de test. La IoU media con LoRA sube "
+-                    f"de {n(R0['iou'])} en {short(first)} a {n(R1['iou'])} en {short(last)}, mientras el modelo original se "
+-                    "queda en ≈0 en todas. Barras de error: intervalos bootstrap del 95 %; las muestras bajo cada corrida "
+-                    "son las piezas de test cuya referencia ejecuta. Los intervalos de corridas consecutivas se traslapan, así que "
+-                    "cada mejora por separado no es significativa; la del ajuste frente al original sí lo es en todas."
++                    f"La IoU media con LoRA sube de {n(R0['iou'])} en {short(first)} a {n(R1['iou'])} en {short(last)}, "
++                    "mientras el modelo original se queda en ≈0 en todas. Barras de error: intervalos bootstrap del 95 %; "
++                    "las muestras bajo cada corrida son las piezas de test cuya referencia ejecuta. Los intervalos de "
++                    "corridas consecutivas se traslapan, así que cada mejora por separado no es significativa; la del "
++                    "ajuste frente al original sí lo es en todas."
+                 ),
+             ),
+             (
+@@ -283,9 +280,7 @@
+                 (
+                     f"En {S['main']} ({S['n']} muestras de test) LoRA mejora {S['better']} piezas, empeora {S['worse']} y empata "
+                     f"{S['tie']} ({tie}). La IoU media pasa de {n(S['iou_b'])} a {n(S['iou_l'])} (IC 95 % {ci_l}) y la "
+-                    f"diferencia pareada es +{n(S['diff'])} ({ci_d}). En (b), la fracción de piezas que alcanza cada umbral: "
+-                    f"con LoRA el {f(S['ge50'], 0)} llega a 0,5 y el {f(S['ge90'], 0)} a 0,9; el modelo original nunca pasa "
+-                    f"de {n(S['max_b'], 2)}."
++                    f"diferencia pareada es +{n(S['diff'])} ({ci_d})."
+                 ),
+             ),
+             (
+@@ -324,18 +319,15 @@
+             ),
+             (
+                 "Mallas de referencia, del modelo original y de LoRA (matplotlib 3D).",
+-                f"Piezas de test de {S['main']} elegidas por su IoU con LoRA ({ious})"
+-                + (
+-                    f", más la pieza donde mejor le va al modelo original (IoU {n(base_piece['iou_base'], 2)})"
+-                    if base_piece
+-                    else ""
+-                )
+-                + ". Las mallas de cada pieza comparten centro y escala, así se ven los errores de tamaño y de "
+-                "posición. Los cilindros se reproducen exactos o casi"
+-                + (
+-                    "; " + "; ".join(notes) + "."
+-                    if notes
+-                    else "; los perfiles complejos se aproximan con prismas."
++                (
++                    f"Las {len(S['pieces'])} piezas de test de {S['main']} en las que el modelo original sí ejecuta, "
++                    "para comparar la referencia, el original y LoRA. IoU del original: "
++                    + ", ".join(n(x["iou_base"], 2) for x in S["pieces"])
++                    + "; con LoRA: "
++                    + ", ".join(n(x["iou_lora"], 2) for x in S["pieces"])
++                    + ". Las tres mallas de cada pieza comparten centro y escala, así se ven los errores de tamaño y "
++                    "de posición. Aun cuando ejecuta, el original no se parece a la referencia; LoRA acierta mejor la "
++                    "forma, aunque no siempre el tamaño."
+                 ),
+             ),
+             (
+@@ -519,7 +511,7 @@
+             (
+                 f"it1–it{k}:",
+                 (
+-                    f"corridas sucesivas del pipeline (iteraciones 1–{k} en la figura 6). Muestras de "
++                    f"corridas sucesivas del pipeline. Muestras de "
+                     f"entrenamiento: {sizes}. {S['main']} es la corrida principal."
+                 ),
+             ),
+@@ -570,7 +562,6 @@
+                 "prueba exacta sobre las piezas en que solo uno de los dos modelos ejecuta.",
+             ),
+             ("ρ de Spearman:", "correlación de rangos entre dos variables, de −1 a 1."),
+-            ("τ:", "umbral de IoU de la figura 3(b)."),
+             ("OCC:", "OpenCascade, el kernel geométrico sobre el que corre CadQuery."),
+         ]
+     return [
+@@ -676,9 +667,9 @@
+     pad, gap = 70, 90
+     label = "Figure" if lang == "en" else "Figura"
+     blocks = []
+-    for i, name in items:
++    for k, (i, name) in enumerate(items):
+         title, body = caps[i]
+-        cap = caption_block(f"{label} {i + 1}. {title}", body, cell)
++        cap = caption_block(f"{label} {k + 1}. {title}", body, cell)
+         blocks.append((imgs[name], cap))
+     rows = [blocks[k : k + 2] for k in range(0, len(blocks), 2)]
+     row_h = [max(im.height + 40 + cap.height for im, cap in r) for r in rows]
