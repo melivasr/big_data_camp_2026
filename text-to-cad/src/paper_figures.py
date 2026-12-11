@@ -100,6 +100,7 @@ TEXT = {
         "frac": "Fraction",
         "no_exec": "code\nerror",
         "overlay": "Overlay",
+        "lora_short": "LoRA",
         "cat": {
             "exec": "Valid code: builds a solid",
             "exec_hi": "Executes, IoU ≥ 0.5",
@@ -148,6 +149,7 @@ TEXT = {
         "frac": "Fracción",
         "no_exec": "error en\nel código",
         "overlay": "Superposición",
+        "lora_short": "LoRA",
         "cat": {
             "exec": "Código válido: genera un sólido",
             "exec_hi": "Ejecuta, IoU ≥ 0,5",
@@ -961,6 +963,66 @@ def montage(t: dict, kind: str = "lora") -> None:
     save(fig, "fig8_blender_renders" if kind == "lora" else "fig7_blender_base")
 
 
+CMP_DIR = (
+    OUT / "a100_vs_m5"
+)  # mismas piezas renderizadas con la A100 (it4) y con la Mac M5 (M5-3500)
+
+
+def fig_a100_vs_m5(t: dict) -> None:
+    """Las piezas de los renders de it4 en la A100, generadas también por M5-3500 en la Mac M5.
+
+    Filas: referencia, LoRA y superposición de la A100; LoRA y superposición de la M5. Cada máquina tiene su
+    propio marco (la caja que encierra la referencia y su predicción).
+    """
+    sel = json.loads(
+        (CMP_DIR / "renders_a100" / "selected_pieces.json").read_text(encoding="utf-8")
+    )["pieces"]
+    with open(CMP_DIR / "piezas.csv", encoding="utf-8") as f:
+        iou = {r["uid"]: r for r in csv.DictReader(f)}
+    a, m = CMP_DIR / "renders_a100", CMP_DIR / "renders_m5"
+    rows = (
+        (a, "gt", t["ref"], None),
+        (a, "lora", f"{t['lora_short']}\nA100 (it4)", "iou_lora_a100"),
+        (a, "overlay", f"{t['overlay']}\nA100", None),
+        (m, "lora", f"{t['lora_short']}\nMac M5 (M5-3500)", "iou_lora_m5"),
+        (m, "overlay", f"{t['overlay']}\nMac M5", None),
+    )
+    fig, axs = plt.subplots(
+        len(rows), len(sel), figsize=(TWO_COL, 7.2), layout="constrained"
+    )
+    for i, p in enumerate(sel):
+        for j, (d, k, title, key) in enumerate(rows):
+            ax = axs[j, i]
+            ax.set_axis_off()
+            img = d / f"{p['uid']}_{k}.png"
+            if img.exists():
+                ax.imshow(plt.imread(img))
+            if j == 0:
+                ax.set_title(f"#{p['uid']}", fontsize=7.5)
+            if key:
+                ax.text(
+                    0.5,
+                    -0.04,
+                    f"IoU = {dec(float(iou[p['uid']][key]), 2)}",
+                    ha="center",
+                    va="top",
+                    transform=ax.transAxes,
+                    fontsize=7.5,
+                )
+            if i == 0:
+                ax.text(
+                    -0.04,
+                    0.5,
+                    title,
+                    rotation=90,
+                    ha="right",
+                    va="center",
+                    transform=ax.transAxes,
+                    fontsize=7.5,
+                )
+    save(fig, "fig9_a100_vs_m5")
+
+
 def renders_ready() -> bool:
     sel = OUT / "selected_pieces.json"
     if not sel.exists():
@@ -1026,6 +1088,8 @@ def main():
         if args.montage or renders_ready():
             montage(t, "base")
             montage(t, "lora")
+        if (CMP_DIR / "piezas.csv").exists():
+            fig_a100_vs_m5(t)
         else:
             print(
                 "  (faltan renders de Blender: fig8 queda pendiente; ver paper_render.py)"
