@@ -8,9 +8,11 @@ las corridas de `results/runs/` y de las mallas STL de la última evaluación en
 el train filtrado en 1 época); el smoke se excluye. La **corrida principal es M5-3500**: es la única con todos los datos por pieza (salidas generadas, mallas e IoU
 alineada), así que todas las figuras por pieza salen de ella. Las corridas de la A100 y de molab solo archivan
 métricas y entran en las figuras que comparan corridas (2 y la de resultados por pieza en todas las corridas).
-La figura de **IoU cruda contra IoU alineada** usa `src/align_iou.py`: junta los centros de masa y toma la
-mejor de 28 orientaciones fijas, sin escalar, con una línea nula contra la referencia de otra pieza. La IoU
-cruda sigue siendo la métrica principal. La última figura compara la A100 (it4) y la Mac M5 en las mismas 5
+La figura de **IoU directa, centrada y de forma** usa las variantes de la presentación, calculadas con
+`src/align_iou.py`: centrada lleva el centro de la caja envolvente de la pieza generada al de la referencia;
+de forma toma la mejor de las 24 rotaciones propias del cubo, cada una centrada así, sin escalar y nunca menos
+que la directa ni la centrada. La línea nula hace lo mismo contra la referencia de otra pieza. La IoU directa
+sigue siendo la métrica principal. La última figura compara la A100 (it4) y la Mac M5 en las mismas 5
 piezas (`a100_vs_m5/`). Cada figura está en PDF vectorial con fuentes incrustadas y en PNG
 a 300 dpi. Los anchos son los de IEEE: 3.5 in a una columna y 7.16 in a dos.
 
