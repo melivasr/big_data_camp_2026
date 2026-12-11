@@ -377,7 +377,7 @@ def fig_training(runs: dict, main: str, t: dict) -> None:
             marker="osD^vP"[i % 6],
             ms=2.8,
             color=C_RUNS[i % len(C_RUNS)],
-            label=f"{short(name)} ({n} {t['smp']})",
+            label=f"{n} {t['smp']}",
         )
     ax.set(xlabel=t["epoch"], ylabel=t["ce"], title=t["val_runs"])
     ax.legend(loc="upper right")
