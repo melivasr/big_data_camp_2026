@@ -1,60 +1,49 @@
 {
-  "run": "20261210-it4",
+  "run": "m5-it2-n3500",
   "pieces": [
     {
-      "uid": "00905684",
-      "iou_lora": 1.0,
-      "iou_base": 0.0,
-      "error_base": "ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",
-      "error_lora": "",
-      "faces": 500,
-      "gt": "outputs/stl/gt_test/00905684.stl",
-      "lora": "outputs/stl/test_lora/00905684.stl",
-      "base": null
-    },
-    {
-      "uid": "00045423",
-      "iou_lora": 0.9508533843824095,
-      "iou_base": 0.0,
-      "error_base": "ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",
-      "error_lora": "",
-      "faces": 428,
-      "gt": "outputs/stl/gt_test/00045423.stl",
-      "lora": "outputs/stl/test_lora/00045423.stl",
-      "base": null
-    },
-    {
-      "uid": "00719412",
-      "iou_lora": 0.6691281624545026,
-      "iou_base": 0.0,
-      "error_base": "AttributeError: module 'cadquery' has no attribute 'CoordSys'",
-      "error_lora": "",
-      "faces": 876,
-      "gt": "outputs/stl/gt_test/00719412.stl",
-      "lora": "outputs/stl/test_lora/00719412.stl",
-      "base": null
-    },
-    {
-      "uid": "00518341",
-      "iou_lora": 0.33250576343323285,
-      "iou_base": 0.0,
-      "error_base": "AttributeError: 'Workplane' object has no attribute 'rectangularSketch'",
-      "error_lora": "",
-      "faces": 12,
-      "gt": "outputs/stl/gt_test/00518341.stl",
-      "lora": "outputs/stl/test_lora/00518341.stl",
-      "base": null
-    },
-    {
-      "uid": "00041100",
-      "iou_lora": 0.21692900581765256,
-      "iou_base": 0.06707151576223609,
+      "uid": "00164242",
+      "iou_lora": 0.6173930074875318,
+      "iou_base": 0.11642762590156441,
       "error_base": "",
       "error_lora": "",
-      "faces": 56,
-      "gt": "outputs/stl/gt_test/00041100.stl",
-      "lora": "outputs/stl/test_lora/00041100.stl",
-      "base": "outputs/stl/test_base/00041100.stl"
+      "faces": 124,
+      "gt": "outputs/stl/gt_test/00164242.stl",
+      "lora": "outputs/stl/test_lora/00164242.stl",
+      "base": "outputs/stl/test_base/00164242.stl"
+    },
+    {
+      "uid": "00714158",
+      "iou_lora": 0.22646971777275654,
+      "iou_base": 0.05809245954393444,
+      "error_base": "",
+      "error_lora": "",
+      "faces": 524,
+      "gt": "outputs/stl/gt_test/00714158.stl",
+      "lora": "outputs/stl/test_lora/00714158.stl",
+      "base": "outputs/stl/test_base/00714158.stl"
+    },
+    {
+      "uid": "00311111",
+      "iou_lora": 0.081831357189998,
+      "iou_base": 0.013540772301029388,
+      "error_base": "",
+      "error_lora": "",
+      "faces": 2020,
+      "gt": "outputs/stl/gt_test/00311111.stl",
+      "lora": "outputs/stl/test_lora/00311111.stl",
+      "base": "outputs/stl/test_base/00311111.stl"
+    },
+    {
+      "uid": "00767914",
+      "iou_lora": 0.032682881990546454,
+      "iou_base": 0.0030473339198598295,
+      "error_base": "",
+      "error_lora": "",
+      "faces": 44,
+      "gt": "outputs/stl/gt_test/00767914.stl",
+      "lora": "outputs/stl/test_lora/00767914.stl",
+      "base": "outputs/stl/test_base/00767914.stl"
     }
   ]
 }

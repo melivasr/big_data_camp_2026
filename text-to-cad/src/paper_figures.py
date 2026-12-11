@@ -101,6 +101,7 @@ TEXT = {
         "no_exec": "code\nerror",
         "overlay": "Overlay",
         "cat": {
+            "exec": "Valid code: builds a solid",
             "exec_hi": "Executes, IoU ≥ 0.5",
             "exec_lo": "Executes, IoU < 0.5",
             "fail": "Fails (any error)",
@@ -148,6 +149,7 @@ TEXT = {
         "no_exec": "error en\nel código",
         "overlay": "Superposición",
         "cat": {
+            "exec": "Código válido: genera un sólido",
             "exec_hi": "Ejecuta, IoU ≥ 0,5",
             "exec_lo": "Ejecuta, IoU < 0,5",
             "fail": "Falla (cualquier error)",
@@ -289,9 +291,29 @@ def run_order(d: Path) -> tuple:
 
 
 def default_main(runs: dict) -> str | None:
-    """La última corrida con salidas generadas: las figuras por pieza necesitan sus tokens y mallas."""
+    """La corrida principal: la última, que es la de más datos (molab con todo el conjunto de entrenamiento)."""
+    return list(runs)[-1] if runs else None
+
+
+def default_gen(runs: dict, main: str) -> str:
+    """La corrida de las figuras que necesitan salidas generadas y mallas (5, 7 y 8).
+
+    Es la principal si trae sus test_*.jsonl. Si no (las carpetas de molab no los traen), la corrida con
+    salidas que comparte más piezas de test con la principal y, entre esas, la de más muestras.
+    """
+    if runs[main]["gen"]["lora"]:
+        return main
+    uids = {x["uid"] for x in runs[main]["metrics"]}
     with_gen = [k for k, r in runs.items() if r["gen"]["lora"]]
-    return with_gen[-1] if with_gen else (list(runs)[-1] if runs else None)
+    if not with_gen:
+        return main
+    return max(
+        with_gen,
+        key=lambda k: (
+            len(uids & {x["uid"] for x in runs[k]["metrics"]}),
+            runs[k]["meta"].get("n_train") or 0,
+        ),
+    )
 
 
 def load_runs(include_smoke: bool) -> dict[str, dict]:
@@ -528,33 +550,36 @@ def fig_iou_paired(runs: dict, main: str, t: dict) -> None:
 
 C_FAIL = "#616161"  # fallas: x de la figura 5
 
-FIG4_COLORS = {
-    "exec_hi": CAT_COLORS["exec_hi"],
-    "exec_lo": CAT_COLORS["exec_lo"],
-    "fail": "#9E9E9E",
-}
+FIG4_COLORS = {"exec": CAT_COLORS["exec_hi"], "fail": "#9E9E9E"}
 
 
 def fig_errors(runs: dict, main: str, t: dict) -> None:
-    """Resultado por pieza: ejecuta con IoU alta, ejecuta con IoU baja o falla (todos los errores juntos)."""
-    m = runs[main]["metrics"]
-    fig, ax = plt.subplots(figsize=(ONE_COL, 1.5), layout="constrained")
-    for y, tag in enumerate(("lora", "base")):
-        cats = [
-            categoria(
-                r[f"ejecuta_{tag}"] == "1",
-                r[f"error_{tag}"],
-                float(r[f"iou_{tag}"] or 0),
-            )
-            for r in m
-        ]
-        cats = [c if c in ("exec_hi", "exec_lo") else "fail" for c in cats]
+    """Resultado por pieza en todas las corridas: código válido (genera un sólido) o falla (cualquier error).
+
+    La primera fila es el modelo original de la corrida principal; las demás, el modelo ajustado de cada
+    corrida (A100, Mac M5 y molab), para ver todos los resultados en una sola figura.
+    """
+    rows = [(t["base"], runs[main]["metrics"], "base")] + [
+        (f"LoRA {short(k)}", r["metrics"], "lora") for k, r in runs.items()
+    ]
+    fig, ax = plt.subplots(
+        figsize=(ONE_COL, 0.75 + 0.2 * len(rows)), layout="constrained"
+    )
+    for y, (_, m, tag) in enumerate(rows):
+        ok = np.mean([x[f"ejecuta_{tag}"] == "1" for x in m])
         left = 0.0
-        for c, color in FIG4_COLORS.items():
-            f = cats.count(c) / len(cats)
+        for c, f in (("exec", ok), ("fail", 1 - ok)):
             if f == 0:
                 continue
-            ax.barh(y, f, left=left, color=color, height=0.6, edgecolor="white", lw=0.5)
+            ax.barh(
+                y,
+                f,
+                left=left,
+                color=FIG4_COLORS[c],
+                height=0.7,
+                edgecolor="white",
+                lw=0.5,
+            )
             if f >= 0.06:
                 ax.text(
                     left + f / 2,
@@ -562,11 +587,13 @@ def fig_errors(runs: dict, main: str, t: dict) -> None:
                     f"{100 * f:.0f}%",
                     ha="center",
                     va="center",
-                    fontsize=6.5,
-                    color="k" if c == "exec_lo" else "white",
+                    fontsize=6,
+                    color="white",
                 )
             left += f
-    ax.set_yticks([0, 1], [t["lora"], t["base"]])
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows], fontsize=6.5)
+    ax.invert_yaxis()  # el original arriba, después las corridas en orden
+    ax.axhline(0.5, color="k", lw=0.6)
     ax.set_xlim(0, 1)
     ax.set_xlabel(t["share"])
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
@@ -574,9 +601,9 @@ def fig_errors(runs: dict, main: str, t: dict) -> None:
     ax.tick_params(axis="y", length=0)
     fig.legend(
         [plt.Rectangle((0, 0), 1, 1, color=c) for c in FIG4_COLORS.values()],
-        [t["cat"]["exec_hi"], t["cat"]["exec_lo"], t["cat"]["fail"]],
+        [t["cat"]["exec"], t["cat"]["fail"]],
         loc="outside lower center",
-        ncols=3,
+        ncols=2,
         fontsize=6.5,
         handlelength=1,
         columnspacing=1,
@@ -745,7 +772,12 @@ def select_pieces(
                 else None,
             }
         )
-    chosen = []
+    con_base = [c for c in cand if c["base"]]
+    if con_base:  # piezas en las que el modelo original también ejecuta: las tres mallas se comparan
+        chosen = sorted(con_base, key=lambda c: -c["iou_lora"])[:5]
+        targets = ()
+    else:
+        chosen = []
     for tgt in targets:
         pool = [
             c for c in cand if c not in chosen and abs(c["iou_lora"] - tgt) <= 0.06
@@ -759,7 +791,9 @@ def select_pieces(
             max(pool, key=lambda c: c["faces"])
         )  # la pieza más compleja dentro del rango
     both = [c for c in cand if c["base"] and c not in chosen]
-    if both:  # la que mejor le sale al modelo original, para que su fila no quede vacía
+    if (
+        both and targets
+    ):  # la que mejor le sale al modelo original, para que su fila no quede vacía
         chosen.append(max(both, key=lambda c: (c["iou_base"], c["faces"])))
     sel = [
         {
@@ -941,6 +975,11 @@ def main():
     ap.add_argument(
         "--run", help="corrida principal (por defecto, la última que no es smoke)"
     )
+    ap.add_argument(
+        "--gen-run",
+        help="corrida de las figuras 5, 7 y 8, que necesitan salidas generadas y mallas "
+        "(por defecto, la principal si las trae; si no, la más cercana que las trae)",
+    )
     ap.add_argument("--include-smoke", action="store_true")
     ap.add_argument(
         "--since",
@@ -961,20 +1000,24 @@ def main():
     langs = list(TEXT) if args.lang == "all" else [args.lang]
     runs = None if args.montage else load_runs(args.include_smoke)
     main_run = args.run or default_main(runs)
+    gen_run = args.gen_run or (default_gen(runs, main_run) if runs else None)
     since = datetime.fromisoformat(args.since).timestamp() if args.since else None
     for lang in langs:
         t = TEXT[lang]
         DEST = OUT / lang
         LANG = lang
         if not args.montage:
-            print(f"[{lang}] corridas: {list(runs)}; principal: {main_run} -> {DEST}")
+            print(
+                f"[{lang}] corridas: {list(runs)}; principal: {main_run}; "
+                f"figuras 5, 7 y 8: {gen_run} -> {DEST}"
+            )
             fig_training(runs, main_run, t)
             fig_runs(runs, t)
             fig_iou_paired(runs, main_run, t)
             fig_errors(runs, main_run, t)
-            fig_tokens(runs, main_run, t)
+            fig_tokens(runs, gen_run, t)
             fig_hist3d(runs, t)
-            fig_meshes(select_pieces(runs, main_run, since), t)
+            fig_meshes(select_pieces(runs, gen_run, since), t)
         if args.montage or renders_ready():
             montage(t)
         else:
@@ -985,7 +1028,7 @@ def main():
         import paper_sheet
 
         for lang in langs:
-            path = paper_sheet.build(lang, args.run, args.include_smoke)
+            path = paper_sheet.build(lang, args.run, args.include_smoke, args.gen_run)
             if args.open and hasattr(os, "startfile"):
                 os.startfile(path)
 
