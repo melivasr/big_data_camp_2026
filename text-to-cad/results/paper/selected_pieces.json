@@ -1,0 +1,60 @@
+{
+  "run": "20261210-it4",
+  "pieces": [
+    {
+      "uid": "00905684",
+      "iou_lora": 1.0,
+      "iou_base": 0.0,
+      "error_base": "ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",
+      "error_lora": "",
+      "faces": 500,
+      "gt": "outputs/stl/gt_test/00905684.stl",
+      "lora": "outputs/stl/test_lora/00905684.stl",
+      "base": null
+    },
+    {
+      "uid": "00045423",
+      "iou_lora": 0.9508533843824095,
+      "iou_base": 0.0,
+      "error_base": "ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",
+      "error_lora": "",
+      "faces": 428,
+      "gt": "outputs/stl/gt_test/00045423.stl",
+      "lora": "outputs/stl/test_lora/00045423.stl",
+      "base": null
+    },
+    {
+      "uid": "00719412",
+      "iou_lora": 0.6691281624545026,
+      "iou_base": 0.0,
+      "error_base": "AttributeError: module 'cadquery' has no attribute 'CoordSys'",
+      "error_lora": "",
+      "faces": 876,
+      "gt": "outputs/stl/gt_test/00719412.stl",
+      "lora": "outputs/stl/test_lora/00719412.stl",
+      "base": null
+    },
+    {
+      "uid": "00518341",
+      "iou_lora": 0.33250576343323285,
+      "iou_base": 0.0,
+      "error_base": "AttributeError: 'Workplane' object has no attribute 'rectangularSketch'",
+      "error_lora": "",
+      "faces": 12,
+      "gt": "outputs/stl/gt_test/00518341.stl",
+      "lora": "outputs/stl/test_lora/00518341.stl",
+      "base": null
+    },
+    {
+      "uid": "00041100",
+      "iou_lora": 0.21692900581765256,
+      "iou_base": 0.06707151576223609,
+      "error_base": "",
+      "error_lora": "",
+      "faces": 56,
+      "gt": "outputs/stl/gt_test/00041100.stl",
+      "lora": "outputs/stl/test_lora/00041100.stl",
+      "base": "outputs/stl/test_base/00041100.stl"
+    }
+  ]
+}

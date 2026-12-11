@@ -26,3 +26,4 @@ slurm-*.out
 text-to-cad/data/
 text-to-cad/outputs/
 text-to-cad/results/runs/*/*.jsonl
+text-to-cad/results/paper/*/hires/
