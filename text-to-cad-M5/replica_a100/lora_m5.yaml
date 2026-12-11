@@ -1,0 +1,34 @@
+# Réplica en MLX (Mac M5) del ajuste de text-to-cad/src/train_lora.py (commit 51ae78b, A100).
+# Iteración 2 (20261210-it2): 400 train, lote 2 x acumulación 8 = 16 por paso -> 25 pasos por época,
+# 2 épocas = 50 pasos. En MLX cada iteración es un microlote: 50 pasos x 8 = 400 iteraciones.
+model: Qwen/Qwen3-1.7B
+train: true
+fine_tune_type: lora
+data: data_mlx
+mask_prompt: true
+seed: 42
+iters: 400
+batch_size: 2
+grad_accumulation_steps: 8
+max_seq_length: 2048
+grad_checkpoint: true
+num_layers: -1          # todas las capas, como PEFT con target_modules
+lora_parameters:
+  keys: [self_attn.q_proj, self_attn.k_proj, self_attn.v_proj, self_attn.o_proj,
+         mlp.gate_proj, mlp.up_proj, mlp.down_proj]
+  rank: 16
+  scale: 2.0            # lora_alpha / r = 32 / 16
+  dropout: 0.05
+learning_rate: 2.0e-4
+lr_schedule:
+  name: cosine_decay
+  arguments: [2.0e-4, 47]   # 50 pasos - 3 de calentamiento
+  warmup: 3                 # 5 % de 50 pasos
+optimizer: adamw
+optimizer_config:
+  adamw: {weight_decay: 0.0, bias_correction: true}  # como torch.optim.AdamW del Trainer
+steps_per_report: 8     # un paso de optimizador
+steps_per_eval: 48      # 6 pasos = 4 evaluaciones por época
+val_batches: -1         # los 50 de val completos
+save_every: 48
+adapter_path: adapters

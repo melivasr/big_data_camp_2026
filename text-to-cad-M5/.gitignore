@@ -1,0 +1,5 @@
+# Dataset, adaptadores LoRA y modelos fusionados: se generan localmente (ver README)
+data/
+adapters/
+modelos/
+resultados/*.parcial.jsonl

@@ -1,0 +1,34 @@
+--- a/text-to-cad/src/paper_figures.py
++++ b/text-to-cad/src/paper_figures.py
+@@ -242,6 +242,8 @@
+ 
+ 
+ def short(run: str) -> str:
++    if run.startswith("m5-"):  # m5-it2-n0400 -> M5-400
++        return f"M5-{int(run.rsplit('n', 1)[-1])}"
+     return run.split("-", 1)[-1]
+ 
+ 
+--- a/text-to-cad/src/paper_sheet.py
++++ b/text-to-cad/src/paper_sheet.py
+@@ -250,7 +250,7 @@
+     if es:
+         data_s = (
+             f" Con {S['n_train']} ejemplos ({S['main']}) baja a {n(S['best_val'])}, frente a {n(small)} de la mejor "
+-            "corrida con la mitad de datos."
++            "corrida con menos datos."
+             if small is not None
+             else ""
+         )
+@@ -262,8 +262,9 @@
+                     f"en el primer cuarto de época y termina en torno a {n(S['tr_end'], 2)}. La de validación sigue bajando "
+                     f"hasta el final y su mínimo ({n(S['best_val'])}) cae en la época {n(S['best_epoch'], 2)} de "
+                     f"{n(S['epochs'], 0)}: no hay señales de sobreajuste. Mejor pérdida de validación por corrida: {vals}."
+-                    f"{data_s} La norma del gradiente llega a {n(S['grad_max'], 1)} en el calentamiento y luego se queda "
+-                    f"cerca de {n(S['grad_med'], 2)}; la tasa de aprendizaje sigue el calentamiento del 5 % hasta {lr} y el "
++                    f"{data_s}" + (f" La norma del gradiente llega a {n(S['grad_max'], 1)} en el calentamiento y luego se queda "
++                    f"cerca de {n(S['grad_med'], 2)};" if np.isfinite(S['grad_max']) else " MLX no registra la norma del gradiente;")
++                    + f" la tasa de aprendizaje sigue el calentamiento del 5 % hasta {lr} y el "
+                     "decaimiento coseno configurados."
+                 ),
+             ),

@@ -1,0 +1,31 @@
+fila_test,ejecuta_A_cero,estricto_A_cero,iou_A_cero,iou_forma_A_cero,error_A_cero,ejecuta_B_ejemplos,estricto_B_ejemplos,iou_B_ejemplos,iou_forma_B_ejemplos,error_B_ejemplos,ejecuta_C_ajustado,estricto_C_ajustado,iou_C_ajustado,iou_forma_C_ajustado,error_C_ajustado
+31,0,0,0.0,0.0,TypeError: Workplane.rect() got an unexpected keyword argument 'length',1,0,0.0205,0.0432,,0,0,0.0,0.0,"SyntaxError: '(' was never closed (<codigo>, line 73)"
+135,1,0,0.0,0.003,,1,0,0.0026,0.0081,,1,0,0.0022,0.0077,
+344,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,1,0.9969,0.9969,
+396,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'rect',1,0,0.0,0.9935,,1,0,0.0,0.9939,
+440,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangularPrism',1,0,0.5951,0.5951,,1,0,0.0853,0.6025,
+450,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,0,0.0256,0.3344,,0,0,0.0,0.0,"SyntaxError: '(' was never closed (<codigo>, line 91)"
+472,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,0,0.0445,0.127,
+995,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',1,0,0.136,0.9868,,1,0,0.8511,0.8511,
+1506,1,0,0.0652,0.9642,,0,0,0.0,0.0,ValueError: Cannot build face(s): outer wire is not closed,1,0,0.1512,0.1567,
+1639,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'Angle',1,0,0.0,0.6961,,1,1,0.8132,0.8132,
+1914,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'origin',1,0,0.0,0.6596,,0,0,0.0,0.0,"SyntaxError: '(' was never closed (<codigo>, line 86)"
+2207,1,0,0.0,0.2218,,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'hexagon',1,0,0.0,0.2674,
+3513,0,0,0.0,0.0,TypeError: 'float' object is not subscriptable,1,0,0.0005,0.7187,,1,0,0.0193,0.0297,
+3614,0,0,0.0,0.0,"SyntaxError: invalid syntax (<codigo>, line 4)",1,0,0.0619,0.202,,1,1,0.3742,0.6145,
+3825,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,0,0.5556,0.5556,
+4244,1,0,0.119,0.7401,,1,0,0.588,0.9974,,1,0,0.5416,0.5416,
+4413,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'arc',0,0,0.0,0.0,Standard_Failure: GC_MakeArcOfCircle::Value() - no result
+5223,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,0,0.6304,0.7715,
+6092,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'square',1,0,0.0,1.0,,1,1,0.9168,0.9168,
+6112,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'cup',1,0,0.0863,0.0863,,1,0,0.0529,0.0529,
+6225,0,0,0.0,0.0,"TypeError: Expected three floats, OCC gp_, or 3-tuple",1,0,0.0374,0.0374,,1,0,0.0137,0.2842,
+6630,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,0,0.5973,0.5973,
+6774,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'rectangular_sketch',1,0,0.0,0.1199,,1,0,0.0,0.0429,
+6946,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangularPrism',1,0,0.0385,0.0385,,1,1,0.3001,0.8602,
+6995,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,1,0.9995,0.9995,
+7275,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',1,0,0.045,0.0532,,0,0,0.0,0.0,"SyntaxError: '(' was never closed (<codigo>, line 4)"
+7490,0,0,0.0,0.0,"ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",1,0,0.2145,0.2502,,1,0,0.1585,0.3316,
+7593,0,0,0.0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,0,0.0536,0.4973,
+8225,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',1,0,0.0035,0.5352,,1,0,0.0,0.0005,
+8617,0,0,0.0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',1,0,0.6047,0.6047,,1,0,0.0522,0.0779,
