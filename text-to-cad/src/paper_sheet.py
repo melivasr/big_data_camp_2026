@@ -10,6 +10,7 @@ results/paper/<lang>/contact_sheet_<lang>.png (sin pérdida) y .pdf (300 dpi).
 """
 
 import argparse
+import csv
 import json
 import os
 from datetime import datetime
@@ -25,10 +26,13 @@ from paper_figures import (
     OUT,
     categoria,
     col,
+    default_gen,
     default_main,
     history,
     is_molab,
+    load_aligned,
     load_runs,
+    outcome_run,
     short,
     token_curve,
 )
@@ -37,11 +41,13 @@ FIGS = [
     "fig1_training",
     "fig2_runs_summary",
     "fig3_iou_paired",
+    "fig3b_iou_aligned",
     "fig4_error_taxonomy",
     "fig5_iou_vs_tokens",
     "fig6_iou_hist3d",
-    "fig7_meshes_mpl3d",
+    "fig7_blender_base",
     "fig8_blender_renders",
+    "fig9_a100_vs_m5",
 ]
 
 # lo que se ve en piezas concretas; si la selección cambia, el análisis omite estas notas
@@ -97,7 +103,82 @@ def paired(runs: dict, a: str, b: str) -> dict | None:
     }
 
 
-def stats(runs: dict, main: str) -> dict:
+def aligned_stats(runs: dict, main: str) -> dict | None:
+    """Cifras de la figura de IoU alineada: por corrida y la diferencia pareada entre las dos del M5."""
+    al = {k: rs for k, r in runs.items() if (rs := load_aligned(r)) is not None}
+    if main not in al:
+        return None
+
+    def v(rs, k, tag="lora"):
+        return {x["uid"]: float(x[k] or 0) for x in rs if x["modelo"] == tag}
+
+    per = {
+        k: {
+            key: np.mean(list(v(rs, key).values()))
+            for key in ("iou_cruda", "iou_alineada", "iou_alineada_nula")
+        }
+        for k, rs in al.items()
+    }
+    rows = al[main]
+    turned = sum(
+        1
+        for x in rows
+        if x["modelo"] == "lora"
+        and x["giro_90"] == "1"
+        and float(x["iou_rot24"] or 0) - float(x["iou_cruda"] or 0) > 0.1
+    )
+    base = v(rows, "iou_alineada", "base")
+    out = {
+        "per": per,
+        "turned": turned,
+        "base_ali": np.mean(list(base.values())),
+        "pair": None,
+    }
+    others = [k for k in al if k != main]
+    if others:
+        a = others[0]
+        d = {}
+        for key in ("iou_cruda", "iou_alineada"):
+            x, y = v(al[a], key), v(rows, key)
+            diff = np.array([y[u] - x[u] for u in x if u in y])
+            d[key] = (diff.mean(), bootstrap_ci(diff))
+        out["pair"] = (a, d)
+    return out
+
+
+def outcome_stats(runs: dict) -> dict:
+    """Cifras de la figura de resultados por pieza (código válido o falla), en la corrida de más datos."""
+    k = outcome_run(runs)
+    m = runs[k]["metrics"]
+    eb, el = col(m, "ejecuta_base"), col(m, "ejecuta_lora")
+    share = {}
+    for tag in ("base", "lora"):
+        cats = [
+            categoria(
+                x[f"ejecuta_{tag}"] == "1",
+                x[f"error_{tag}"],
+                float(x[f"iou_{tag}"] or 0),
+            )
+            for x in m
+        ]
+        share[tag] = {c: cats.count(c) / len(m) for c in set(cats)}
+    only_b = int(((eb == 1) & (el == 0)).sum())
+    only_l = int(((eb == 0) & (el == 1)).sum())
+    return {
+        "run": short(k),
+        "n": len(m),
+        "n_train": runs[k]["meta"].get("n_train"),
+        "exec_b": eb.mean(),
+        "exec_l": el.mean(),
+        "share": share,
+        "only_b": only_b,
+        "only_l": only_l,
+        "p": mcnemar_exact(only_b, only_l),
+    }
+
+
+def stats(runs: dict, main: str, gen: str | None = None) -> dict:
+    gen = gen or main
     r = runs[main]
     m = r["metrics"]
     ib, il = col(m, "iou_base"), col(m, "iou_lora")
@@ -116,10 +197,17 @@ def stats(runs: dict, main: str) -> dict:
     share = {
         tag: {c: cats[tag].count(c) / len(m) for c in set(cats[tag])} for tag in cats
     }
+    # figuras 5, 7 y 8: la corrida con salidas generadas (puede no ser la principal)
+    rg = runs[gen]
+    mg = rg["metrics"]
+    ilg, elg = col(mg, "iou_lora"), col(mg, "ejecuta_lora")
     tok = np.array(
-        [float(r["gen"]["lora"].get(x["uid"], {}).get("n_tokens") or np.nan) for x in m]
+        [
+            float(rg["gen"]["lora"].get(x["uid"], {}).get("n_tokens") or np.nan)
+            for x in mg
+        ]
     )
-    ok = (el == 1) & ~np.isnan(tok)
+    ok = (elg == 1) & ~np.isnan(tok)
     tr, ev = history(r["log"])
     after = tr[len(tr) // 10 :, 2]
     b = ev[np.argmin(ev[:, 1])]
@@ -141,6 +229,7 @@ def stats(runs: dict, main: str) -> dict:
     only_l = int(((eb == 0) & (el == 1)).sum())
     return {
         "main": short(main),
+        "gen": short(gen),
         "n": len(m),
         "n_train": r["meta"].get("n_train"),
         "exec_b": eb.mean(),
@@ -194,10 +283,10 @@ def stats(runs: dict, main: str) -> dict:
         "ge50_b": int((ib >= 0.5).sum()),
         "max_b": ib.max(),
         "share": share,
-        "rho": spearman(tok[ok], il[ok]),
+        "rho": spearman(tok[ok], ilg[ok]),
         "tok_ok": float(np.median(tok[ok])),
-        "tok_fail": float(np.nanmedian(tok[el == 0]))
-        if (el == 0).any()
+        "tok_fail": float(np.nanmedian(tok[elg == 0]))
+        if (elg == 0).any()
         else float("nan"),
         "tr0": tr[0, 1],
         "tr_end": tr[-10:, 1].mean(),
@@ -208,7 +297,7 @@ def stats(runs: dict, main: str) -> dict:
         "grad_max": np.nanmax(tr[:, 2]),
         "grad_med": float(np.nanmedian(after)),
         "runs": per_run,
-        "tc": token_curve(r),
+        "tc": token_curve(rg),
         "model": r["meta"].get("modelo"),
         "rank": r["log"].get("args", {}).get("rank"),
         "eff_batch": (r["log"].get("args", {}).get("batch_size") or 0)
@@ -222,15 +311,17 @@ def stats(runs: dict, main: str) -> dict:
             ),
             default=None,
         ),
-        "n_exact": int(((il >= 0.9) & ok).sum()),
-        "n_exact_short": int(((il >= 0.9) & ok & (tok <= np.median(tok[ok]))).sum()),
-        "hi_long": int(((il >= 0.5) & ok & (tok > np.median(tok[ok]))).sum()),
+        "n_exact": int(((ilg >= 0.9) & ok).sum()),
+        "n_exact_short": int(((ilg >= 0.9) & ok & (tok <= np.median(tok[ok]))).sum()),
+        "hi_long": int(((ilg >= 0.5) & ok & (tok > np.median(tok[ok]))).sum()),
         "n_long": int((ok & (tok > np.median(tok[ok]))).sum()),
-        "fail_at_cap": float(np.mean(tok[el == 0] >= np.nanmax(tok)))
-        if (el == 0).any()
+        "fail_at_cap": float(np.mean(tok[elg == 0] >= np.nanmax(tok)))
+        if (elg == 0).any()
         else 0.0,
         "tok_cap": float(np.nanmax(tok)),
         "pieces": sel,
+        "ali": aligned_stats(runs, main),
+        "oc": outcome_stats(runs),
     }
 
 
@@ -283,14 +374,8 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
         f"{short(k)} {n(v['best_val'])} ({v['n_train']} {'muestras' if es else 'samples'})"
         for k, v in runs.items()
     )
-    sb, sl = S["share"]["base"], S["share"]["lora"]
     ci_l = f"{n(S['ci_l'][0])}–{n(S['ci_l'][1])}"
     ci_d = f"{n(S['ci_d'][0])} {'a' if es else 'to'} {n(S['ci_d'][1])}"
-    ious = ", ".join(n(x["iou_lora"], 2) for x in S["pieces"] if x.get("base") is None)
-    notes = [
-        PIECE_NOTES[x["uid"]][lang] for x in S["pieces"] if x["uid"] in PIECE_NOTES
-    ]
-    base_piece = next((x for x in S["pieces"] if x.get("base")), None)
     lr = pval(S["lr_max"], lang)
     tie = (
         ("todas con IoU = 0 en los dos" if es else "all with IoU = 0 for both")
@@ -350,6 +435,67 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             f"with IoU ≥ 0.9 go from {full['hi_a']} to {full['hi_b']}. The molab runs were also scored without solid "
             "repair."
         )
+    cmp_csv = OUT / "a100_vs_m5" / "piezas.csv"
+    cmp = (
+        list(csv.DictReader(cmp_csv.open(encoding="utf-8"))) if cmp_csv.exists() else []
+    )
+    cmp_a = ", ".join(n(float(x["iou_lora_a100"]), 2) for x in cmp)
+    cmp_m = ", ".join(n(float(x["iou_lora_m5"]), 2) for x in cmp)
+    cmp_ma = np.mean([float(x["iou_lora_a100"]) for x in cmp]) if cmp else 0.0
+    cmp_mm = np.mean([float(x["iou_lora_m5"]) for x in cmp]) if cmp else 0.0
+    cmp_ex = sum(x["ejecuta_lora_m5"] == "1" for x in cmp)
+    ali_es = ali_en = ""
+    if S["ali"]:
+        A = S["ali"]
+        per_es = "; ".join(
+            f"{short(k)} {n(x['iou_cruda'], 2)} → {n(x['iou_alineada'], 2)}"
+            for k, x in A["per"].items()
+        )
+        nul = np.mean([x["iou_alineada_nula"] for x in A["per"].values()])
+        ali_es = (
+            "La IoU alineada (align_iou.py) junta los centros de masa y se queda con la mejor de 28 orientaciones "
+            "fijas (24 giros de 90° y 4 que alinean los ejes de inercia), sin escalar: las descripciones del "
+            f"dataset no dicen la orientación de la pieza. (a) En {S['main']}, {A['turned']} piezas suben más de "
+            "0,1 al girarlas 90°; las que ya estaban bien orientadas quedan sobre la diagonal. (b) IoU media con "
+            f"LoRA, cruda → alineada: {per_es}. El modelo original apenas sube (alineada {n(A['base_ali'], 2)}): "
+            "su problema es que el código no corre. Alinear contra la referencia de otra pieza (barra nula) da "
+            f"≈{n(nul, 2)}: es lo que la alineación sube sin acertar la forma."
+        )
+        ali_en = (
+            "Aligned IoU (align_iou.py) matches the centers of mass and keeps the best of 28 fixed orientations "
+            "(24 quarter turns and 4 principal-axis alignments), without scaling: the dataset descriptions never "
+            f"state the part orientation. (a) In {S['main']}, {A['turned']} parts gain more than 0.1 after a 90° "
+            "turn; parts already in the right pose stay on the diagonal. (b) Mean LoRA IoU, raw → aligned: "
+            + "; ".join(
+                f"{short(k)} {n(x['iou_cruda'], 2)} → {n(x['iou_alineada'], 2)}"
+                for k, x in A["per"].items()
+            )
+            + f". The base model barely moves (aligned {n(A['base_ali'], 2)}): its problem is code that does not "
+            f"run. Aligning against another part's reference (null bar) gives ≈{n(nul, 2)}: what alignment adds "
+            "without getting the shape right."
+        )
+        if A["pair"]:
+            a, d = A["pair"]
+            (dr, cr), (da, ca) = d["iou_cruda"], d["iou_alineada"]
+            ali_es += (
+                f" Frente a {short(a)}, {S['main']} sube {sg(dr)} en IoU cruda ({ci2(cr)}) pero solo {sg(da)} en "
+                f"alineada ({ci2(ca)}): lo que más mejora con más datos es la orientación. La IoU cruda sigue "
+                "siendo la métrica principal."
+            )
+            ali_en += (
+                f" Against {short(a)}, {S['main']} gains {sg(dr)} in raw IoU ({ci2(cr)}) but only {sg(da)} aligned "
+                f"({ci2(ca)}): what improves most with more data is the orientation. Raw IoU stays the main metric."
+            )
+    gen_es = gen_en = ""
+    if S["gen"] != S["main"]:
+        gen_es = (
+            f" Es la corrida {S['gen']}, con las mismas piezas de test que {S['main']}: las corridas de molab no "
+            "archivan sus salidas generadas ni sus mallas."
+        )
+        gen_en = (
+            f" This is run {S['gen']}, on the same test parts as {S['main']}: the molab runs do not archive their "
+            "generated outputs or meshes."
+        )
     tc = S["tc"]
     tok, iou, roll, grid = tc["tok"], tc["iou"], tc["smooth"], tc["grid"]
     peak = int(np.argmax(roll))
@@ -360,7 +506,7 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
     if es:
         data_s = (
             f" Con {S['n_train']} ejemplos ({S['main']}) baja a {n(S['best_val'])}, frente a {n(small)} de la mejor "
-            "corrida con la mitad de datos."
+            "corrida con menos datos."
             if small is not None
             else ""
         )
@@ -372,8 +518,15 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                     f"en el primer cuarto de época y termina en torno a {n(S['tr_end'], 2)}. La de validación sigue bajando "
                     f"hasta el final y su mínimo ({n(S['best_val'])}) cae en la época {n(S['best_epoch'], 2)} de "
                     f"{n(S['epochs'], 0)}: no hay señales de sobreajuste. Mejor pérdida de validación por corrida: {vals}."
-                    f"{data_s} La norma del gradiente llega a {n(S['grad_max'], 1)} en el calentamiento y luego se queda "
-                    f"cerca de {n(S['grad_med'], 2)}; la tasa de aprendizaje sigue el calentamiento del 5 % hasta {lr} y el "
+                    f"{data_s}"
+                    + (
+                        f" La norma del gradiente llega a {n(S['grad_max'], 1)} en el calentamiento y luego se queda "
+                        f"cerca de {n(S['grad_med'], 2)};"
+                        if np.isfinite(S["grad_max"])
+                        else " MLX no registra la norma del gradiente ni la tasa por paso: (c) muestra la tasa del "
+                        "calendario configurado;"
+                    )
+                    + f" la tasa de aprendizaje sigue el calentamiento del 5 % hasta {lr} y el "
                     "decaimiento coseno configurados." + m5_fig1
                 ),
             ),
@@ -400,28 +553,37 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 ),
             ),
             (
-                "Resultado de cada pieza de test: ejecuta o falla.",
+                "IoU cruda contra IoU alineada.",
+                ali_es,
+            ),
+            (
+                f"Resultado de cada pieza de test en {S['oc']['run']}: código válido o falla.",
                 (
-                    f"Cada pieza ejecuta con IoU ≥ 0,5, ejecuta con IoU < 0,5 o falla (todos los errores juntos). El "
-                    f"modelo original falla en el {f(1 - S['exec_b'], 0)} de las piezas; "
-                    f"{'ninguna de las que ejecuta llega' if not sb.get('exec_hi') else 'el ' + f(sb['exec_hi'], 0) + ' ejecuta y llega'} a IoU 0,5. Sus fallas son sobre todo llamadas a funciones de CadQuery que no existen "
-                    f"({f(sb.get('api', 0), 0)} de las piezas, AttributeError) o mal usadas ({f(sb.get('args', 0), 0)}). "
-                    f"Con LoRA ejecuta el {f(S['exec_l'], 0)} ({f(sl.get('exec_hi', 0), 0)} con IoU ≥ 0,5) y falla el "
-                    f"{f(1 - S['exec_l'], 0)}: código sin cerrar porque la salida se cortó ({f(sl.get('syntax', 0), 0)}) "
-                    f"y fallas del kernel de OpenCascade ({f(sl.get('geom', 0), 0)}). McNemar sobre la ejecución: solo "
-                    f"el original {S['only_b']}, solo LoRA {S['only_l']}, p = {pval(S['p'], lang)}."
+                    "Cada pieza da código válido (el programa corre y genera un sólido) o falla (todos los errores "
+                    f"juntos), en la corrida con todo el conjunto de entrenamiento ({S['oc']['run']}, "
+                    f"{num_es(S['oc']['n_train'])} muestras, {S['oc']['n']} piezas de test). El modelo original da "
+                    f"código válido solo en el {f(S['oc']['exec_b'], 0)} de las piezas; sus fallas son sobre todo "
+                    "llamadas a funciones de CadQuery que no existen "
+                    f"({f(S['oc']['share']['base'].get('api', 0), 0)} de las piezas, AttributeError) o mal usadas "
+                    f"({f(S['oc']['share']['base'].get('args', 0), 0)}). Con LoRA da código válido en el "
+                    f"{f(S['oc']['exec_l'], 0)}; el {f(1 - S['oc']['exec_l'], 0)} que falla son código sin cerrar "
+                    f"porque la salida se cortó ({f(S['oc']['share']['lora'].get('syntax', 0), 0)}) y fallas del "
+                    f"kernel de OpenCascade ({f(S['oc']['share']['lora'].get('geom', 0), 0)}). McNemar sobre la "
+                    f"ejecución: solo el original {S['oc']['only_b']}, solo LoRA {S['oc']['only_l']}, "
+                    f"p = {pval(S['oc']['p'], lang)}. Que el código sea válido no quiere decir que la forma sea la "
+                    "correcta: eso lo miden las figuras de IoU."
                 ),
             ),
             (
                 "IoU según la longitud de la salida.",
                 (
-                    f"La línea es la IoU media, suavizada en escala logarítmica, de los {len(tok)} prompts cuyo "
+                    f"En {S['gen']}, la línea es la IoU media, suavizada en escala logarítmica, de los {len(tok)} prompts cuyo "
                     f"programa ejecuta (puntos tenues); las x marcan los {n_fail} que fallan. La IoU "
                     f"llega a su máximo ({n(roll[peak], 2)}) hacia los {n(grid[peak], 0)} tokens y por encima de 300 no "
                     f"pasa de {n(lo_tail, 2)}: las {len(hi90)} reconstrucciones con IoU ≥ 0,9 usan entre "
                     f"{n(hi90.min(), 0)} y {n(hi90.max(), 0)} tokens. Las fallas se agrupan a la derecha y {n_cap} de "
                     f"ellas llegan al tope de {int(tc['cap'])} tokens: salidas truncadas o en bucle. ρ de Spearman entre "
-                    f"tokens e IoU de los que ejecutan = {n(S['rho'], 2)}."
+                    f"tokens e IoU de los que ejecutan = {n(S['rho'], 2)}." + gen_es
                 ),
             ),
             (
@@ -434,20 +596,16 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 ),
             ),
             (
-                "Mallas de referencia, del modelo original y de LoRA (matplotlib 3D).",
-                f"Piezas de test de {S['main']} elegidas por su IoU con LoRA ({ious})"
-                + (
-                    f", más la pieza donde mejor le va al modelo original (IoU {n(base_piece['iou_base'], 2)})"
-                    if base_piece
-                    else ""
-                )
-                + ". Las mallas de cada pieza comparten centro y escala, así se ven los errores de tamaño y de "
-                "posición. Los cilindros se reproducen exactos o casi"
-                + (
-                    "; " + "; ".join(notes) + "."
-                    if notes
-                    else "; los perfiles complejos se aproximan con prismas."
-                ),
+                "Renders de Blender: referencia, modelo original y superposición.",
+                f"Las {len(S['pieces'])} piezas de test de {S['gen']} en las que el modelo original también "
+                "ejecuta, renderizadas con Cycles igual que en la figura siguiente: en la superposición la referencia "
+                "es el sólido gris dentro de la salida del original, translúcida (naranja). IoU del original: "
+                + ", ".join(n(x["iou_base"], 2) for x in S["pieces"])
+                + "; con LoRA: "
+                + ", ".join(n(x["iou_lora"], 2) for x in S["pieces"])
+                + " (figura siguiente). Las mallas de cada pieza comparten centro y escala, así se ven los errores "
+                "de tamaño y de posición. Aun cuando ejecuta, el original no se parece a la referencia; LoRA acierta "
+                "mejor la forma, aunque no siempre el tamaño." + gen_es,
             ),
             (
                 "Renders de Blender: referencia, LoRA y superposición.",
@@ -455,14 +613,32 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                     "Las mismas piezas renderizadas con Cycles (cámara ortográfica, marco común). En la superposición la "
                     "referencia es el sólido gris dentro de la predicción de LoRA, translúcida: el azul fuera del gris es "
                     "material de más y el gris que asoma sin azul es material que falta. Con IoU alta las dos coinciden; "
-                    "en los casos intermedios la predicción es un prisma que ocupa el volumen general de la pieza sin "
-                    "su perfil, y en la placa escalonada la forma se parece pero queda desplazada."
+                    "en los casos intermedios la forma general se parece, pero faltan detalles del perfil o cambian el "
+                    "tamaño y la posición. La última fila es la misma predicción con la orientación de la IoU "
+                    "alineada (figura 4): la forma coincide con la referencia aunque el modelo la giró."
+                    + gen_es
+                ),
+            ),
+            (
+                "A100 contra Mac M5 en las mismas piezas (Blender).",
+                (
+                    f"Las {len(cmp)} piezas que se renderizaron con it4 en la A100 (800 muestras), generadas también "
+                    f"con M5-3500 en la Mac M5 (3500 muestras), con el mismo prompt, decodificación greedy y "
+                    f"evaluador. IoU con LoRA en la A100: {cmp_a} (media {n(cmp_ma, 2)}); en la M5: {cmp_m} "
+                    f"(media {n(cmp_mm, 2)}); la M5 ejecuta en {cmp_ex} de {len(cmp)}. Las dos aciertan el cilindro; "
+                    "la M5 corrige el bloque que la A100 pone de canto; en la colisa con dos agujeros acierta el perfil, "
+                    "pero la acuesta y la IoU cae. El "
+                    "modelo original falla en las mismas piezas en las dos máquinas. Cada máquina tiene su propio "
+                    "marco, así que el tamaño aparente puede variar entre filas. Son pocas piezas: la comparación "
+                    "con todas las piezas está en las figuras de corridas, al principio de la hoja. La última fila es la "
+                    "predicción de la M5 alineada como en la figura 4: la colisa, con IoU cruda 0,09, llega a 0,80 "
+                    "porque solo estaba acostada."
                 ),
             ),
         ]
     data_s = (
         f" With {S['n_train']} examples ({S['main']}) it drops to {n(S['best_val'])}, against {n(small)} for the best "
-        "run with half the data."
+        "run with less data."
         if small is not None
         else ""
     )
@@ -473,9 +649,16 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 f"In {S['main']} the training cross-entropy falls from {n(S['tr0'], 2)} to about {n(S['tr_q'], 2)} within the "
                 f"first quarter epoch and ends around {n(S['tr_end'], 2)}. Validation loss keeps decreasing to the end, with "
                 f"its minimum ({n(S['best_val'])}) at epoch {n(S['best_epoch'], 2)} of {n(S['epochs'], 0)}: no sign of "
-                f"overfitting. Best validation loss per run: {vals}.{data_s} The gradient norm peaks at "
-                f"{n(S['grad_max'], 1)} during warm-up and then stays near {n(S['grad_med'], 2)}; the learning rate follows "
-                f"the configured 5% warm-up to {lr} and cosine decay." + m5_fig1
+                f"overfitting. Best validation loss per run: {vals}.{data_s}"
+                + (
+                    f" The gradient norm peaks at {n(S['grad_max'], 1)} during warm-up and then stays near "
+                    f"{n(S['grad_med'], 2)};"
+                    if np.isfinite(S["grad_max"])
+                    else " MLX logs neither the gradient norm nor the per-step learning rate: (c) shows the configured "
+                    "schedule;"
+                )
+                + f" the learning rate follows the configured 5% warm-up to {lr} and cosine decay."
+                + m5_fig1
             ),
         ),
         (
@@ -500,28 +683,35 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
         ),
         (
-            "Outcome of every test part: executes or fails.",
+            "Raw IoU against aligned IoU.",
+            ali_en,
+        ),
+        (
+            f"Outcome of every test part in {S['oc']['run']}: valid code or failure.",
             (
-                f"Each part executes with IoU ≥ 0.5, executes with IoU < 0.5 or fails (all errors together). The base "
-                f"model fails on {f(1 - S['exec_b'], 0)} of the parts; {'none of those it executes reaches' if not sb.get('exec_hi') else f(sb['exec_hi'], 0) + ' execute and reach'} IoU 0.5. Its "
-                f"failures are mostly calls to CadQuery functions that do not exist ({f(sb.get('api', 0), 0)} of the "
-                f"parts, AttributeError) or misused ones ({f(sb.get('args', 0), 0)}). With LoRA {f(S['exec_l'], 0)} "
-                f"execute ({f(sl.get('exec_hi', 0), 0)} with IoU ≥ 0.5) and {f(1 - S['exec_l'], 0)} fail: unclosed "
-                f"code from truncated outputs ({f(sl.get('syntax', 0), 0)}) and OpenCascade kernel failures "
-                f"({f(sl.get('geom', 0), 0)}). McNemar on execution: only base {S['only_b']}, only LoRA "
-                f"{S['only_l']}, p = {pval(S['p'], lang)}."
+                "Each part yields valid code (the program runs and builds a solid) or fails (all errors together), "
+                f"in the run with the whole training set ({S['oc']['run']}, {num_en(S['oc']['n_train'])} samples, "
+                f"{S['oc']['n']} test parts). The base model yields valid code on only {f(S['oc']['exec_b'], 0)} of "
+                "the parts; its failures are mostly calls to CadQuery functions that do not exist "
+                f"({f(S['oc']['share']['base'].get('api', 0), 0)} of the parts, AttributeError) or misused ones "
+                f"({f(S['oc']['share']['base'].get('args', 0), 0)}). With LoRA {f(S['oc']['exec_l'], 0)} yield valid "
+                f"code; the {f(1 - S['oc']['exec_l'], 0)} that fail are unclosed code from truncated outputs "
+                f"({f(S['oc']['share']['lora'].get('syntax', 0), 0)}) and OpenCascade kernel failures "
+                f"({f(S['oc']['share']['lora'].get('geom', 0), 0)}). McNemar on execution: only base "
+                f"{S['oc']['only_b']}, only LoRA {S['oc']['only_l']}, p = {pval(S['oc']['p'], lang)}. Valid code "
+                "does not mean the right shape: that is what the IoU figures measure."
             ),
         ),
         (
             "IoU by output length.",
             (
-                f"The line is the mean IoU, smoothed on a log scale, of the {len(tok)} prompts whose "
+                f"In {S['gen']}, the line is the mean IoU, smoothed on a log scale, of the {len(tok)} prompts whose "
                 f"program executes (faint dots); the crosses mark the {n_fail} that fail. IoU peaks "
                 f"({n(roll[peak], 2)}) around {n(grid[peak], 0)} tokens and above 300 it stays below {n(lo_tail, 2)}: "
                 f"the {len(hi90)} reconstructions with IoU ≥ 0.9 use between {n(hi90.min(), 0)} and "
                 f"{n(hi90.max(), 0)} tokens. Failures cluster on the right and {n_cap} of them hit the "
                 f"{int(tc['cap'])}-token cap: truncated or looping outputs. Spearman ρ between tokens and IoU of "
-                f"executing programs = {n(S['rho'], 2)}."
+                f"executing programs = {n(S['rho'], 2)}." + gen_en
             ),
         ),
         (
@@ -534,20 +724,16 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
         ),
         (
-            "Reference, base and LoRA meshes (matplotlib 3D).",
-            f"Test parts of {S['main']} chosen by LoRA IoU ({ious})"
-            + (
-                f", plus the part where the base model does best (IoU {n(base_piece['iou_base'], 2)})"
-                if base_piece
-                else ""
-            )
-            + ". The meshes of each part share centre and scale, so size and position errors are visible. Cylinders "
-            "are reproduced exactly or nearly so"
-            + (
-                "; " + "; ".join(notes) + "."
-                if notes
-                else "; complex profiles are approximated by prisms."
-            ),
+            "Blender renders: reference, base model and overlay.",
+            f"The {len(S['pieces'])} test parts of {S['gen']} on which the base model also executes, to compare "
+            "rendered with Cycles as in the next figure: in the overlay the reference is the solid gray inside the "
+            "translucent (orange) base output. Base IoU: "
+            + ", ".join(n(x["iou_base"], 2) for x in S["pieces"])
+            + "; LoRA: "
+            + ", ".join(n(x["iou_lora"], 2) for x in S["pieces"])
+            + " (next figure). The meshes of each part share centre and scale, so size and position errors are "
+            "visible. Even when it executes, the base model does not resemble the reference; LoRA gets the shape "
+            "closer, though not always the size." + gen_en,
         ),
         (
             "Blender renders: reference, LoRA and overlay.",
@@ -555,8 +741,23 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 "Same parts rendered with Cycles (orthographic camera, shared frame). In the overlay the reference is the "
                 "solid gray inside the translucent LoRA prediction: blue outside the gray is extra material, and gray "
                 "showing without blue is missing material. At high IoU both coincide; in the intermediate cases the "
-                "prediction is a prism that fills the overall volume of the part without its profile, and for the "
-                "stepped plate the shape is similar but displaced."
+                "overall shape is similar, but profile details are missing or size and position change. The last "
+                "row is the same prediction in the pose of the aligned IoU (figure 4): the shape matches the "
+                "reference although the model turned it." + gen_en
+            ),
+        ),
+        (
+            "A100 versus Mac M5 on the same parts (Blender).",
+            (
+                f"The {len(cmp)} parts rendered for it4 on the A100 (800 samples), also generated by M5-3500 on the "
+                "Mac M5 (3500 samples), with the same prompt, greedy decoding and evaluator. LoRA IoU on the A100: "
+                f"{cmp_a} (mean {n(cmp_ma, 2)}); on the M5: {cmp_m} (mean {n(cmp_mm, 2)}); the M5 executes on "
+                f"{cmp_ex} of {len(cmp)}. Both get the cylinder right; the M5 fixes the block the A100 lays on its "
+                "side; on the slot with two holes it gets the profile but lays it flat, so IoU drops. The base model fails on the same parts on both machines. "
+                "Each machine has its own frame, so apparent size may differ between rows. These are few parts: "
+                "the comparison over all parts is in the per-run figures at the top of the sheet. The last row is the "
+                "M5 prediction aligned as in figure 4: the slot, raw IoU 0.09, reaches 0.80 because it was only lying "
+                "flat."
             ),
         ),
     ]
@@ -622,23 +823,20 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
     m5 = [k for k in names if k.startswith("m5-")]
     k = len(a100)
     sizes = ", ".join(f"{short(r)}: {S['runs'][r]['n_train']}" for r in a100)
-    pos = {r: i + 1 for i, r in enumerate(names)}
     m5_es = m5_en = None
     if m5:
-        lbl = " y ".join(f"{short(r)} ({pos[r]})" for r in m5)
-        lbl_en = " and ".join(f"{short(r)} ({pos[r]})" for r in m5)
         m5_es = (
             f"{', '.join(short(r) for r in m5)}:",
             (
                 f"réplicas de it2 en una Mac M5 con MLX, mismos datos e hiperparámetros, con "
-                f"{' y '.join(str(S['runs'][r]['n_train']) for r in m5)} muestras de entrenamiento; en la figura 6, {lbl}."
+                f"{' y '.join(str(S['runs'][r]['n_train']) for r in m5)} muestras de entrenamiento."
             ),
         )
         m5_en = (
             f"{', '.join(short(r) for r in m5)}:",
             (
                 f"replicas of it2 on a Mac M5 with MLX, same data and hyperparameters, with "
-                f"{' and '.join(str(S['runs'][r]['n_train']) for r in m5)} training samples; in figure 6, {lbl_en}."
+                f"{' and '.join(str(S['runs'][r]['n_train']) for r in m5)} training samples."
             ),
         )
     if lang == "es":
@@ -653,7 +851,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
             (
                 f"it1–it{k}:",
                 (
-                    f"corridas sucesivas del pipeline en la A100 (iteraciones 1–{k} en la figura 6). Muestras de "
+                    f"corridas sucesivas del pipeline en la A100. Muestras de "
                     f"entrenamiento: {sizes}. {S['main']} es la corrida principal."
                 ),
             ),
@@ -666,9 +864,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
                         + " y ".join(
                             f"{S['runs'][r]['n_train']:,}".replace(",", " ") for r in ml
                         )
-                        + " muestras; la mayor es todo el conjunto de entrenamiento filtrado, 1 época. En la figura 6, "
-                        + " y ".join(f"{short(r)} ({pos[r]})" for r in ml)
-                        + ".",
+                        + " muestras; la mayor es todo el conjunto de entrenamiento filtrado, 1 época.",
                     )
                 ]
                 if ml
@@ -735,7 +931,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
         (
             f"it1–it{k}:",
             (
-                f"successive pipeline runs on the A100 (iterations 1–{k} in figure 6). Training samples: {sizes}. "
+                f"successive pipeline runs on the A100. Training samples: {sizes}. "
                 f"{S['main']} is the main run."
             ),
         ),
@@ -746,9 +942,7 @@ def glossary(S: dict, lang: str) -> list[tuple[str, str]]:
                     f"{', '.join(short(r) for r in ml)}:",
                     "runs on molab (RTX PRO 6000 GPU, PEFT as on the A100) with "
                     + " and ".join(num_en(S["runs"][r]["n_train"]) for r in ml)
-                    + " samples; the largest is the whole filtered training set, 1 epoch. In figure 6, "
-                    + " and ".join(f"{short(r)} ({pos[r]})" for r in ml)
-                    + ".",
+                    + " samples; the largest is the whole filtered training set, 1 epoch.",
                 )
             ]
             if ml
@@ -825,10 +1019,16 @@ def glossary_block(S: dict, lang: str, width: int, gap: int) -> Image.Image:
     return img
 
 
-def build(lang: str, run: str | None = None, include_smoke: bool = False) -> Path:
+def build(
+    lang: str,
+    run: str | None = None,
+    include_smoke: bool = False,
+    gen: str | None = None,
+) -> Path:
     runs = load_runs(include_smoke)
     main = run or default_main(runs)
-    S = stats(runs, main)
+    gen = gen or default_gen(runs, main)
+    S = stats(runs, main, gen)
     caps = captions(S, lang)
     src = OUT / lang
     items = [(i, name) for i, name in enumerate(FIGS) if (src / f"{name}.png").exists()]
@@ -842,9 +1042,9 @@ def build(lang: str, run: str | None = None, include_smoke: bool = False) -> Pat
     pad, gap = 70, 90
     label = "Figure" if lang == "en" else "Figura"
     blocks = []
-    for i, name in items:
+    for k, (i, name) in enumerate(items):
         title, body = caps[i]
-        cap = caption_block(f"{label} {i + 1}. {title}", body, cell)
+        cap = caption_block(f"{label} {k + 1}. {title}", body, cell)
         blocks.append((imgs[name], cap))
     rows = [blocks[k : k + 2] for k in range(0, len(blocks), 2)]
     row_h = [max(im.height + 40 + cap.height for im, cap in r) for r in rows]
@@ -860,11 +1060,15 @@ def build(lang: str, run: str | None = None, include_smoke: bool = False) -> Pat
         else "Text-to-CadQuery: figuras del artículo"
     )
     sub = (
-        f"Main run {S['main']} ({S['n']} test samples, {S['n_train']} training samples); runs: "
+        f"Main run {S['main']} ({S['n']} test samples, {S['n_train']} training samples)"
+        + (f"; figures 5, 7 and 8: {S['gen']}" if S["gen"] != S["main"] else "")
+        + "; runs: "
         f"{', '.join(short(k) for k in runs)}. Generated {datetime.now():%Y-%m-%d %H:%M}. Two-column figures at "
         "300 dpi; one-column ones exported at the same pixel width (≈610 dpi). No rescaling."
         if lang == "en"
-        else f"Corrida principal {S['main']} ({S['n']} muestras de test, {S['n_train']} de entrenamiento); corridas: "
+        else f"Corrida principal {S['main']} ({S['n']} muestras de test, {S['n_train']} de entrenamiento)"
+        + (f"; figuras 5, 7 y 8: {S['gen']}" if S["gen"] != S["main"] else "")
+        + "; corridas: "
         f"{', '.join(short(k) for k in runs)}. Generada {datetime.now():%Y-%m-%d %H:%M}. Figuras de dos columnas a "
         "300 dpi; las de una columna, exportadas al mismo ancho en píxeles (≈610 dpi). Sin reescalar."
     )
@@ -900,11 +1104,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", choices=("en", "es", "all"), default="all")
     ap.add_argument("--run")
+    ap.add_argument("--gen-run", help="corrida de las figuras 5, 7 y 8")
     ap.add_argument("--include-smoke", action="store_true")
     ap.add_argument("--open", action="store_true")
     args = ap.parse_args()
     for lang in ("en", "es") if args.lang == "all" else (args.lang,):
-        path = build(lang, args.run, args.include_smoke)
+        path = build(lang, args.run, args.include_smoke, args.gen_run)
         if args.open and hasattr(os, "startfile"):
             os.startfile(path)
 

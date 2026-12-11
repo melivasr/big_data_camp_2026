@@ -8,6 +8,9 @@ Lee results/paper/selected_pieces.json y escribe en results/paper/renders/, por 
   <uid>_gt.png       referencia (gris)
   <uid>_lora.png     salida del modelo ajustado (azul)
   <uid>_overlay.png  referencia sólida dentro de la salida del modelo ajustado, translúcida
+  <uid>_base.png     salida del modelo original (naranja), si ejecuta
+  <uid>_overlay_base.png  referencia sólida dentro de la salida del modelo original, translúcida
+  <uid>_overlay_aligned.png  igual que overlay, con la predicción alineada por align_iou.py (si la hay)
 
 Todas las mallas de una pieza comparten centro y escala (la caja que las encierra a todas), igual que en
 la figura 7 de matplotlib, así un error de tamaño o de posición se ve. Cámara ortográfica con la misma
@@ -141,19 +144,34 @@ def render_piece(p: dict, args) -> None:
     rdir = OUT / "renders"
     rdir.mkdir(parents=True, exist_ok=True)
     jobs = [("gt", ["gt"]), ("lora", ["lora"]), ("overlay", ["gt", "shell"])]
+    if p.get("base"):  # figura 7: el modelo original, con la misma superposición
+        jobs += [("base", ["base"]), ("overlay_base", ["gt", "shell_base"])]
+    if p.get("lora_aligned"):  # la predicción con la orientación de la IoU alineada
+        jobs += [("overlay_aligned", ["gt", "shell_aligned"])]
     for name, layers in jobs:
         sc = reset_scene(args)
-        objs = {k: import_stl(ROOT / p[k]) for k in ("gt", "lora", "base") if p.get(k)}
+        objs = {
+            k: import_stl(ROOT / p[k])
+            for k in ("gt", "lora", "base", "lora_aligned")
+            if p.get(k)
+        }
         center, size, floor = frame(list(objs.values()))
         place(objs.values(), center, size)
         mats = {
             "gt": material("gt", COLORS["gt"]),
             "lora": material("lora", COLORS["lora"]),
             "shell": material("shell", COLORS["lora"], alpha=0.3),
+            "base": material("base", COLORS["base"]),
+            "shell_base": material("shell_base", COLORS["base"], alpha=0.3),
+            "shell_aligned": material("shell_aligned", COLORS["lora"], alpha=0.3),
         }
         shown = set()
         for layer in layers:
-            k = "lora" if layer == "shell" else layer
+            k = {
+                "shell": "lora",
+                "shell_base": "base",
+                "shell_aligned": "lora_aligned",
+            }.get(layer, layer)
             objs[k].data.materials.clear()
             objs[k].data.materials.append(mats[layer])
             shown.add(k)

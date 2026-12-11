@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/cadejos_logo.png" width="220" alt="CADejos team logo: a low-poly black dog with ember eyes">
+</p>
+
 # Text-to-CAD: Teaching Qwen3 to Write CadQuery
 
 **Costa Rica Big Data School 2026** · CeNAT / CNCA · December 7–11, 2026 · Hackathon final project
@@ -14,8 +18,8 @@
 
 | | |
 |---|---|
-| 🤗 **Fine-tuned model** | TODO: Hugging Face model URL |
-| 🤗 **Processed dataset** | TODO: Hugging Face dataset URL |
+| 🤗 **Hugging Face** | [BigDataCamp2026](https://huggingface.co/CADejos) |
+
 ---
 
 ## Project description
@@ -77,8 +81,8 @@ each block ends in a checkpoint.
 | Thu | 15:45–17:15 | **Iterations.** Token-length filter (it2), solid repair (it3), twice the data (it4). In parallel: the local MLX pipeline on the Apple M5. | it2–it4 | ✅ |
 | Thu | 20:00–22:00 | **Results.** Paper figures, Blender renders, M5 replication of it2, fractal stress test. | Figures | ✅ |
 | Thu–Fri | 22:00–06:00 | **Scaling.** Self-contained notebook on molab; 3 500-example run and full-dataset run (overnight). | molab runs | ✅ |
-| Fri | 08:00–10:30 | **Polish and documentation.** README, final details in the code and the figures. | Updated repo | 🔄 |
-| Fri | 10:30–11:30 | **Hugging Face.** Upload the processed dataset and the fine-tuned model, with cards. | Hugging Face URLs | ⏳ |
+| Fri | 08:00–10:30 | **Polish and documentation.** README, final details in the code and the figures. | Updated repo | ✅ |
+| Fri | 10:30–11:30 | **Hugging Face.** Upload the processed dataset and the fine-tuned model, with cards. | Hugging Face URLs | ✅ |
 | Fri | 11:30–12:00 | **Presentation.** Final slide deck as PDF, demo recording, two timed rehearsals (7 + 3 min). Deliverables form. | `main` frozen at 12:00 (`v1.0-final`) | ⏳ |
 | Fri | Afternoon | **Presentation.** 7 minutes plus 3 minutes of questions, with a live demo. | Presented | ⏳ |
 
@@ -195,6 +199,8 @@ The rest of `notebooks/` and `src/` holds the workshop exercises from the first 
 ---
 
 ## Team
+
+**CADejos**: our name mixes CAD with the *Cadejo*, the black dog with ember eyes from Costa Rican folklore.
 
 <table>
   <tr>
