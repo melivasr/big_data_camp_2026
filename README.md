@@ -18,7 +18,7 @@
 
 | | |
 |---|---|
-| 🤗 **Hugging Face** | [BigDataCamp2026](https://huggingface.co/BigDataCamp2026) |
+| 🤗 **Hugging Face** | [BigDataCamp2026](https://huggingface.co/CADejos) |
 
 ---
 
