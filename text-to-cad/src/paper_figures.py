@@ -242,12 +242,34 @@ def panel(ax, letter: str) -> None:
 
 
 def short(run: str) -> str:
+    """Etiqueta corta: it1…it4 para la A100 y M5-<muestras> para las réplicas de la Mac M5."""
+    if run.startswith("m5-"):
+        return "M5-" + run.rsplit("-n", 1)[-1]
     return run.split("-", 1)[-1]
+
+
+def is_m5(run: str) -> bool:
+    return run.startswith("m5-")
+
+
+def run_order(d: Path) -> tuple:
+    # primero las corridas de la A100 por fecha, después las réplicas de la M5 por tamaño
+    if is_m5(d.name):
+        return (1, int(d.name.rsplit("-n", 1)[-1]))
+    return (0, d.name)
+
+
+def default_main(runs: dict) -> str | None:
+    """La última corrida con salidas generadas: las figuras por pieza necesitan sus tokens y mallas."""
+    with_gen = [k for k, r in runs.items() if r["gen"]["lora"]]
+    return with_gen[-1] if with_gen else (list(runs)[-1] if runs else None)
 
 
 def load_runs(include_smoke: bool) -> dict[str, dict]:
     runs = {}
-    for d in sorted(p for p in (RESULTS / "runs").iterdir() if p.is_dir()):
+    for d in sorted(
+        (p for p in (RESULTS / "runs").iterdir() if p.is_dir()), key=run_order
+    ):
         if "smoke" in d.name and not include_smoke:
             continue
         log = json.loads((d / "train_log.json").read_text(encoding="utf-8"))
@@ -346,10 +368,12 @@ def fig_training(runs: dict, main: str, t: dict) -> None:
     ax = axs[1]
     for i, (name, r) in enumerate(runs.items()):
         _, ev = history(r["log"])
+        ev = ev[ev[:, 0] >= 0.1]  # sin la evaluación del paso 0 que guarda MLX
         n = r["meta"].get("n_train")
         ax.plot(
             ev[:, 0],
             ev[:, 1],
+            ls="--" if is_m5(name) else "-",
             marker="osD^vP"[i % 6],
             ms=2.8,
             color=C_RUNS[i % len(C_RUNS)],
@@ -403,7 +427,9 @@ def fig_runs(runs: dict, t: dict) -> None:
                     p, m + h + 0.015, dec(m, 2), ha="center", va="bottom", fontsize=6
                 )
         ax.set_xticks(
-            x, [f"{short(n)}\n{len(runs[n]['metrics'])} {t['smp']}" for n in names]
+            x,
+            [f"{short(n)}\n{len(runs[n]['metrics'])} {t['smp']}" for n in names],
+            fontsize=6 if len(names) > 4 else 7,
         )
         ax.set(
             ylim=(0, 1.08),
@@ -900,7 +926,7 @@ def main():
     style()
     langs = list(TEXT) if args.lang == "all" else [args.lang]
     runs = None if args.montage else load_runs(args.include_smoke)
-    main_run = args.run or (list(runs)[-1] if runs else None)
+    main_run = args.run or default_main(runs)
     since = datetime.fromisoformat(args.since).timestamp() if args.since else None
     for lang in langs:
         t = TEXT[lang]

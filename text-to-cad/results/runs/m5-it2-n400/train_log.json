@@ -1,0 +1,328 @@
+{
+ "train_seconds": 912.0,
+ "n_train": 400,
+ "n_val": 50,
+ "steps_per_epoch": 25,
+ "best_checkpoint": "iter 400",
+ "best_eval_loss": 0.234,
+ "args": {
+  "backend": "mlx",
+  "epochs": 2,
+  "lr": 0.0002,
+  "batch_size": 2,
+  "grad_accum": 8,
+  "rank": 16
+ },
+ "log_history": [
+  {
+   "step": 0,
+   "iter": 1,
+   "epoch": 0.005,
+   "eval_loss": 1.906
+  },
+  {
+   "step": 1,
+   "epoch": 0.04,
+   "loss": 1.943
+  },
+  {
+   "step": 2,
+   "epoch": 0.08,
+   "loss": 1.569
+  },
+  {
+   "step": 3,
+   "epoch": 0.12,
+   "loss": 1.655
+  },
+  {
+   "step": 4,
+   "epoch": 0.16,
+   "loss": 1.201
+  },
+  {
+   "step": 5,
+   "epoch": 0.2,
+   "loss": 0.817
+  },
+  {
+   "step": 6,
+   "epoch": 0.24,
+   "loss": 0.655
+  },
+  {
+   "step": 6,
+   "iter": 48,
+   "epoch": 0.24,
+   "eval_loss": 0.663
+  },
+  {
+   "step": 7,
+   "epoch": 0.28,
+   "loss": 0.553
+  },
+  {
+   "step": 8,
+   "epoch": 0.32,
+   "loss": 0.488
+  },
+  {
+   "step": 9,
+   "epoch": 0.36,
+   "loss": 0.546
+  },
+  {
+   "step": 10,
+   "epoch": 0.4,
+   "loss": 0.435
+  },
+  {
+   "step": 11,
+   "epoch": 0.44,
+   "loss": 0.445
+  },
+  {
+   "step": 12,
+   "epoch": 0.48,
+   "loss": 0.508
+  },
+  {
+   "step": 12,
+   "iter": 96,
+   "epoch": 0.48,
+   "eval_loss": 0.457
+  },
+  {
+   "step": 13,
+   "epoch": 0.52,
+   "loss": 0.477
+  },
+  {
+   "step": 14,
+   "epoch": 0.56,
+   "loss": 0.423
+  },
+  {
+   "step": 15,
+   "epoch": 0.6,
+   "loss": 0.409
+  },
+  {
+   "step": 16,
+   "epoch": 0.64,
+   "loss": 0.401
+  },
+  {
+   "step": 17,
+   "epoch": 0.68,
+   "loss": 0.37
+  },
+  {
+   "step": 18,
+   "epoch": 0.72,
+   "loss": 0.361
+  },
+  {
+   "step": 18,
+   "iter": 144,
+   "epoch": 0.72,
+   "eval_loss": 0.349
+  },
+  {
+   "step": 19,
+   "epoch": 0.76,
+   "loss": 0.303
+  },
+  {
+   "step": 20,
+   "epoch": 0.8,
+   "loss": 0.422
+  },
+  {
+   "step": 21,
+   "epoch": 0.84,
+   "loss": 0.376
+  },
+  {
+   "step": 22,
+   "epoch": 0.88,
+   "loss": 0.319
+  },
+  {
+   "step": 23,
+   "epoch": 0.92,
+   "loss": 0.27
+  },
+  {
+   "step": 24,
+   "epoch": 0.96,
+   "loss": 0.307
+  },
+  {
+   "step": 24,
+   "iter": 192,
+   "epoch": 0.96,
+   "eval_loss": 0.294
+  },
+  {
+   "step": 25,
+   "epoch": 1.0,
+   "loss": 0.297
+  },
+  {
+   "step": 26,
+   "epoch": 1.04,
+   "loss": 0.324
+  },
+  {
+   "step": 27,
+   "epoch": 1.08,
+   "loss": 0.323
+  },
+  {
+   "step": 28,
+   "epoch": 1.12,
+   "loss": 0.272
+  },
+  {
+   "step": 29,
+   "epoch": 1.16,
+   "loss": 0.288
+  },
+  {
+   "step": 30,
+   "epoch": 1.2,
+   "loss": 0.286
+  },
+  {
+   "step": 30,
+   "iter": 240,
+   "epoch": 1.2,
+   "eval_loss": 0.261
+  },
+  {
+   "step": 31,
+   "epoch": 1.24,
+   "loss": 0.276
+  },
+  {
+   "step": 32,
+   "epoch": 1.28,
+   "loss": 0.297
+  },
+  {
+   "step": 33,
+   "epoch": 1.32,
+   "loss": 0.245
+  },
+  {
+   "step": 34,
+   "epoch": 1.36,
+   "loss": 0.242
+  },
+  {
+   "step": 35,
+   "epoch": 1.4,
+   "loss": 0.235
+  },
+  {
+   "step": 36,
+   "epoch": 1.44,
+   "loss": 0.334
+  },
+  {
+   "step": 36,
+   "iter": 288,
+   "epoch": 1.44,
+   "eval_loss": 0.246
+  },
+  {
+   "step": 37,
+   "epoch": 1.48,
+   "loss": 0.238
+  },
+  {
+   "step": 38,
+   "epoch": 1.52,
+   "loss": 0.33
+  },
+  {
+   "step": 39,
+   "epoch": 1.56,
+   "loss": 0.281
+  },
+  {
+   "step": 40,
+   "epoch": 1.6,
+   "loss": 0.322
+  },
+  {
+   "step": 41,
+   "epoch": 1.64,
+   "loss": 0.209
+  },
+  {
+   "step": 42,
+   "epoch": 1.68,
+   "loss": 0.224
+  },
+  {
+   "step": 42,
+   "iter": 336,
+   "epoch": 1.68,
+   "eval_loss": 0.238
+  },
+  {
+   "step": 43,
+   "epoch": 1.72,
+   "loss": 0.231
+  },
+  {
+   "step": 44,
+   "epoch": 1.76,
+   "loss": 0.276
+  },
+  {
+   "step": 45,
+   "epoch": 1.8,
+   "loss": 0.24
+  },
+  {
+   "step": 46,
+   "epoch": 1.84,
+   "loss": 0.213
+  },
+  {
+   "step": 47,
+   "epoch": 1.88,
+   "loss": 0.24
+  },
+  {
+   "step": 48,
+   "epoch": 1.92,
+   "loss": 0.309
+  },
+  {
+   "step": 48,
+   "iter": 384,
+   "epoch": 1.92,
+   "eval_loss": 0.235
+  },
+  {
+   "step": 49,
+   "epoch": 1.96,
+   "loss": 0.293
+  },
+  {
+   "step": 50,
+   "epoch": 2.0,
+   "loss": 0.26
+  },
+  {
+   "step": 50,
+   "iter": 400,
+   "epoch": 2.0,
+   "eval_loss": 0.234
+  }
+ ]
+}

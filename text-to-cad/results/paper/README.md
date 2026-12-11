@@ -1,8 +1,12 @@
 # Figuras del artículo
 
 Generadas con `src/paper_figures.py` (matplotlib) y `src/paper_render.py` (Blender 5.2, Cycles) a partir de
-las corridas de `results/runs/` (it1–it4; el smoke se excluye) y de las mallas STL de la última evaluación
-en `outputs/stl/`, que es la de **it4**. Cada figura está en PDF vectorial con fuentes incrustadas y en PNG
+las corridas de `results/runs/` y de las mallas STL de la última evaluación en `outputs/stl/`, que es la de
+**it4**. Las corridas son it1–it4 (A100) y las réplicas de Dylan en la Mac M5, M5-400 y M5-3500
+(`m5-it2-n400`, `m5-it2-n3500`, de la rama `feature/M5`, commit bb5872e); el smoke se excluye. Las réplicas
+entran en las figuras que comparan corridas (1b, 2 y 6, con 5 = M5-400 y 6 = M5-3500). Las figuras por pieza
+(3, 4, 5, 7 y 8) siguen con it4, la última corrida con salidas generadas y mallas: las carpetas de la M5 no
+traen `test_*.jsonl` ni STL. Cada figura está en PDF vectorial con fuentes incrustadas y en PNG
 a 300 dpi. Los anchos son los de IEEE: 3.5 in a una columna y 7.16 in a dos.
 
 ## Estructura
@@ -40,7 +44,7 @@ fija la fecha a mano. Si it5 se archiva, hay que volver a correr todo: pasa a se
 | `fig3_iou_paired` | 2 col | it4, n = 99. (a) IoU de cada pieza con los dos modelos: LoRA mejora 75, empeora 2 y empata 22 (las dos en 0). (b) Fracción de piezas con IoU ≥ τ. |
 | `fig4_error_taxonomy` | 1 col | Resultado de cada pieza de test en it4: ejecuta con IoU ≥ 0,5, ejecuta con IoU < 0,5 o falla (todos los errores juntos). Original: 11 % / 89 % falla; LoRA: 32 % / 51 % / 17 %. El desglose por tipo de error va en el texto. |
 | `fig5_iou_vs_tokens` | 1 col | IoU de LoRA (it4) contra tokens generados: línea = IoU media suavizada (núcleo gaussiano en log10 tokens) de los 82 prompts que ejecutan, puntos tenues = cada prompt; x = los 17 que fallan (10 en el tope de 1024). Máximo 0,73 hacia 107 tokens; por encima de 300 no pasa de 0,28. |
-| `fig6_iou_hist3d` | 1 col | Distribución de la IoU del modelo ajustado en cada corrida (eje "Iteración": 1–4 = it1–it4). |
+| `fig6_iou_hist3d` | 1 col | Distribución de la IoU del modelo ajustado en cada corrida (eje "Iteración": 1–4 = it1–it4, 5 = M5-400, 6 = M5-3500). |
 | `fig7_meshes_mpl3d` | 2 col | Piezas de test de it4 elegidas por su IoU (1.00, 0.95, 0.67, 0.33) y la única en que el modelo original da una forma útil (IoU 0.07). Las tres mallas de cada pieza comparten centro y escala. |
 | `fig8_blender_renders` | 2 col | Las mismas piezas renderizadas en Blender: referencia, salida del modelo ajustado y superposición (referencia sólida dentro de la predicción translúcida). |
 
