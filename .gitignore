@@ -27,3 +27,4 @@ text-to-cad/data/
 text-to-cad/outputs/
 text-to-cad/results/runs/*/*.jsonl
 text-to-cad/results/paper/*/hires/
+text-to-cad-M5/demo_salidas/
