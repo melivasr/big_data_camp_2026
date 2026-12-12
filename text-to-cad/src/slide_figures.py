@@ -26,8 +26,8 @@ C_BASE = "#8C8C8C"
 GGUF = "iou_forma_gguf.csv"
 # corridas de molab que no se reportan: sin salidas guardadas no se puede calcular su IoU de forma
 OMIT = ("20261211-0525-molab-m5", "20261211-0618-molab-completo")
-# De la A100 se reporta solo it2: mismas 50 piezas de prueba y mismo evaluador que las M5 (M5-400 es su réplica)
-OMIT += ("20261210-it1", "20261210-it3", "20261210-it4")
+# De la A100 se reporta solo it2: mismas 50 piezas de prueba y mismo evaluador que la M5 (M5-400 es su réplica)
+OMIT += ("20261210-it1", "20261210-it3", "20261210-it4", "m5-it2-n400")
 COLORS = [*pf.C_RUNS, "#882255"]
 MARKERS = "osD^vPX*h"
 
@@ -35,15 +35,13 @@ TXT = {
     "es": {
         "valid": "Código válido",
         "fail": "Falla",
-        "overlay": "Superposición\n(pose de forma)",
-        "shape_s": "de forma",
+        "overlay": "Superposición\n(alineada)",
         "gguf": "* medida con el modelo publicado (GGUF, 8 bits)",
     },
     "en": {
         "valid": "Valid code",
         "fail": "Fails",
-        "overlay": "Overlay\n(shape pose)",
-        "shape_s": "shape",
+        "overlay": "Overlay\n(aligned)",
         "gguf": "* measured with the published model (8-bit GGUF)",
     },
 }
@@ -169,44 +167,56 @@ def fig_outcome(runs: dict, lang: str) -> None:
     save(fig, "fig5_outcome", lang)
 
 
+def crop(path: Path, pad: float = 0.1) -> np.ndarray:
+    """Quita el margen vacío del render (la vista ortográfica deja aire alrededor de la pieza)."""
+    img = plt.imread(path)
+    n = int(img.shape[0] * pad)
+    return img[n:-n, n:-n]
+
+
 def fig_renders(rdir: Path, lang: str) -> None:
-    """Referencia, pieza generada y superposición en la pose de la IoU de forma, con esa IoU debajo."""
+    """Las piezas en las que el modelo original genera un sólido: referencia, original, LoRA y superposición.
+
+    La superposición junta la referencia sólida con las dos predicciones translúcidas en la pose de su IoU de forma.
+    """
     t, s = pf.TEXT[lang], TXT[lang]
     sel = json.loads((rdir / "selected_pieces.json").read_text(encoding="utf-8"))
-    rows = (("gt", t["ref"]), ("lora", t["lora"]), ("overlay_aligned", s["overlay"]))
+    rows = (
+        ("gt", t["ref"], None),
+        ("base", t["base"], "iou_base_aligned"),
+        ("lora", t["lora"], "iou_aligned"),
+        ("overlay_all", s["overlay"], None),
+    )
     fig, axs = plt.subplots(
-        3, len(sel["pieces"]), figsize=(pf.TWO_COL, 4.5), layout="constrained"
+        len(rows), len(sel["pieces"]), figsize=(6.2, 4.9), layout="constrained"
     )
     for i, p in enumerate(sel["pieces"]):
-        for j, (k, title) in enumerate(rows):
+        for j, (k, title, key) in enumerate(rows):
             ax = axs[j, i]
             ax.set_axis_off()
-            ax.imshow(plt.imread(rdir / f"{p['uid']}_{k}.png"))
+            ax.imshow(crop(rdir / f"{p['uid']}_{k}.png"))
             if j == 0:
-                ax.set_title(f"#{p['uid']}", fontsize=8.5)
-            elif k == "overlay_aligned":
-                v = pf.dec(p["iou_aligned"], 2)
+                ax.set_title(f"#{p['uid']}", fontsize=9)
+            if key:
                 ax.text(
                     0.5,
-                    -0.02,
-                    f"IoU {s['shape_s']} = {v}"
-                    if lang == "es"
-                    else f"{s['shape_s']} IoU = {v}",
+                    0.0,
+                    f"IoU = {pf.dec(p[key], 2)}",
                     ha="center",
                     va="top",
                     transform=ax.transAxes,
-                    fontsize=9,
+                    fontsize=10,
                 )
             if i == 0:
                 ax.text(
                     -0.04,
                     0.5,
-                    title,
+                    title.replace(" ", "\n", 1),
                     rotation=90,
                     ha="right",
                     va="center",
                     transform=ax.transAxes,
-                    fontsize=8.5,
+                    fontsize=9.5,
                     multialignment="center",
                 )
     save(fig, "fig8_blender_renders", lang)
