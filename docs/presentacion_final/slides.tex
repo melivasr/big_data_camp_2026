@@ -37,7 +37,10 @@
 \setbeamercolor{block body}{bg=bdverde!7,fg=tinta}
 \setbeamercolor{standout}{bg=bdverde,fg=white}
 \setbeamerfont{frametitle}{size=\large}
-\setbeamertemplate{caption}[numbered]
+% Pies con formato IEEE: "Fig. 1. Título." debajo de la figura; "TABLA I" y título en versalitas encima de la tabla
+\renewcommand{\thetable}{\Roman{table}}
+\setbeamertemplate{caption}{\parbox{\linewidth}{\centering\rmfamily\footnotesize TABLA~\thetable\\[-0.3mm]\textsc{\insertcaption}}}
+\newcommand{\pie}[1]{\refstepcounter{figure}{\rmfamily\footnotesize Fig.~\thefigure.~~#1\par}}
 \setbeamertemplate{bibliography item}[text]
 \setbeamercolor{bibliography item}{fg=tinta}
 \setbeamerfont{bibliography item}{size=\scriptsize}
@@ -49,7 +52,7 @@
 \setbeamercolor{bibliography entry title}{fg=tinta}
 \setbeamercolor{bibliography entry location}{fg=gris}
 \setbeamercolor{bibliography entry note}{fg=gris}
-\setbeamerfont{caption}{size=\small}
+\setbeamerfont{caption}{size=\footnotesize}
 \setbeamercolor{caption name}{fg=tinta}
 
 \graphicspath{{figuras/}}
@@ -164,9 +167,10 @@
 \textbf{Qué construimos}: un modelo que lee la descripción de una pieza en texto y escribe su programa CadQuery.
 \column{0.54\textwidth}
 \centering
-\includegraphics[width=0.92\linewidth]{01_dataset.jpg}
+\includegraphics[width=0.78\linewidth]{01_dataset.jpg}\\[1mm]
+\pie{Del texto al código CadQuery y a la pieza.}
 \end{columns}
-\vspace{-2mm}
+\vspace{1mm}
 \begin{block}{Pregunta}
 ¿Qwen3-1.7B \cite{qwen3}, ajustado con muestras de Text-to-CadQuery \cite{xie2026}, genera piezas mejores que el modelo original sobre las mismas piezas?
 \end{block}
@@ -174,7 +178,7 @@
 
 % ================================================================== 4. Dataset
 \begin{frame}{Descripción del dataset}
-\textbf{División del dataset}\\[2mm]
+\vspace{3mm}
 \centering
 \begin{tikzpicture}
   \def\W{13}
@@ -187,11 +191,10 @@
     node[left,font=\footnotesize,text=tinta] {Validación: 8\,744 (5\,\%)};
   \draw[bdrojo,line width=0.8pt] (0.975*\W,0) -- (0.975*\W,-0.8) -- (0.80*\W,-0.8)
     node[left,font=\footnotesize,text=tinta] {Prueba: 8\,744 (5\,\%)};
-\end{tikzpicture}
+\end{tikzpicture}\\[1mm]
+\pie{División del dataset.}
 
 \vspace{4mm}
-\raggedright
-\textbf{Preprocesamiento}\\[2mm]
 \centering
 \begin{tikzpicture}[
     paso/.style={draw=bdazul, fill=bdazul!7, rounded corners=2pt, align=center, font=\small,
@@ -202,7 +205,8 @@
 \node[paso, right=5mm of b] (c) {\textbf{3.} Quitar de entrenamiento los duplicados de validación y prueba};
 \node[paso, right=5mm of c, draw=bdverde, fill=bdverde!8] (d) {\textbf{4.} Ejecutar cada referencia; las que fallan se excluyen};
 \draw[f] (a) -- (b); \draw[f] (b) -- (c); \draw[f] (c) -- (d);
-\end{tikzpicture}
+\end{tikzpicture}\\[1mm]
+\pie{Preprocesamiento de las muestras.}
 
 \vspace{2mm}
 \small Quedan \alert{93\,064} muestras de entrenamiento.
@@ -216,9 +220,10 @@
 \scalebox{0.85}{\ilusC} & \scalebox{0.85}{\ilusA} & \scalebox{0.85}{\ilusB} \\[0mm]
 {\small\bfseries Apple M5} & {\small\bfseries NVIDIA A100 (vGPU)} & {\small\bfseries RTX PRO 6000 Blackwell} \\
 {\small\color{bdazul}\bfseries 16 GB de memoria unificada} & {\small\color{bdazul}\bfseries 80 GB de VRAM} & {\small\color{bdazul}\bfseries 96 GB de VRAM}
-\end{tabular}
+\end{tabular}\\[1.5mm]
+\pie{Aceleradores utilizados.}
 
-\vspace{-3mm}
+\vspace{0.5mm}
 \begin{table}
 \caption{Hardware y tiempo de entrenamiento por corrida}
 \small
@@ -226,7 +231,7 @@
 \toprule
 Acelerador & Memoria & Entrenamiento & Tiempo \\
 \midrule
-A100 (vGPU) & 80 GB & 800 muestras & 7 min \\
+A100 (vGPU) & 80 GB & 400 muestras & 4 min \\
 Apple M5 & 16 GB & 3\,500 muestras & 2 h 34 min$^*$ \\
 RTX PRO 6000 Blackwell & 96 GB & \textbf{93\,064 muestras} & \textbf{2 h 44 min} \\
 \bottomrule
@@ -256,7 +261,8 @@ part\_1 = (cq.Workplane("XY")\\
 result = part\_1};
 \draw[flecha] (p) -- (m);
 \draw[flecha] (m) -- (c);
-\end{tikzpicture}
+\end{tikzpicture}\\[1mm]
+\pie{Flujo del modelo: de la descripción al código CadQuery.}
 
 \vspace{1.5mm}
 \begin{columns}[T]
@@ -305,9 +311,10 @@ result = part\_1};
   \fill[piezaB] (1.95,-1.95) rectangle ++(0.22,0.22);
   \node[anchor=west,font=\footnotesize] at (2.2,-1.84) {generada};
   \node[anchor=west,font=\footnotesize,text=gris] at (3.75,-1.84) {1 = idénticas};
-\end{tikzpicture}
+\end{tikzpicture}\\[1mm]
+\pie{Definición gráfica de la IoU.}
 
-\vspace{4mm}
+\vspace{2mm}
 \normalsize
 \[
 \mathsf{IoU}(A,B)=\frac{V(A\cap B)}{V(A)+V(B)-V(A\cap B)}
@@ -345,15 +352,15 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 \column{0.40\textwidth}
 \centering
 \includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\\
-{\scriptsize\color{gris}Pérdida de validación por corrida}\\[2mm]
+\pie{Pérdida de validación (M5 a trazos).}\vspace{1.5mm}
 \includegraphics[width=\linewidth,height=0.23\textheight,keepaspectratio]{fig5_outcome.pdf}\\
-{\scriptsize\color{gris}Código válido o falla (93\,064 muestras)}
+\pie{Validez del código generado.}
 \column{0.58\textwidth}
 \centering
 \includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\
-{\scriptsize\color{gris}IoU de forma por corrida (IC 95\,\%)}\\[1mm]
+\pie{IoU de forma en 50 piezas de prueba (IC 95\,\%).}\vspace{1mm}
 \includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
-{\scriptsize\color{gris}Piezas del modelo de la Blackwell (93\,064 muestras)}
+\pie{Piezas generadas por el modelo de la Blackwell.}
 \end{columns}
 \end{frame}
 
@@ -372,9 +379,10 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 \end{tikzpicture}} \\
 {\footnotesize\bfseries Blackwell (molab)} & & {\footnotesize\bfseries Laptop M5 de Dylan} & & \\
 {\footnotesize\color{gris} entrenamiento: 93\,064 muestras} & & {\footnotesize\color{gris} inferencia local, sin internet} & &
-\end{tabular}
+\end{tabular}\\[1mm]
+\pie{Flujo de la demostración en vivo.}
 
-\vspace{3mm}
+\vspace{1mm}
 \begin{columns}[T]
 \column{0.5\textwidth}\small
 \textbf{Prompts de prueba} (nunca vistos al entrenar)
