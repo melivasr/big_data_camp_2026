@@ -316,29 +316,14 @@ result = part\_1};
 \mathsf{IoU}(A,B)=\frac{V(A\cap B)}{V(A)+V(B)-V(A\cap B)}
 \]
 
-\column{0.53\textwidth}
-\textbf{IoU máxima sobre movimientos rígidos}\\[1mm]
-\footnotesize El texto casi nunca da la pose; se alinea $A$ (generada) con $B$ (referencia):
-\begin{table}
-\caption{Variantes de IoU}
-\footnotesize
-\begin{tabular}{@{}ll@{}}
-\toprule
-Variante & Transformación de $A$ \\
-\midrule
-Directa & ninguna \\
-Centrada & $A-\mathbf{c}_A+\mathbf{c}_B$ \\
-De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_B,\,B\big)$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-\vspace{-3mm}
-\begin{itemize}\footnotesize
-\item $\mathbf{c}$: centro de la caja envolvente.
-\item $O\subset SO(3)$: \alert{24 rotaciones propias del cubo}; sin reflexiones (conserva la quiralidad).
-\item Tolerancias: dimensiones $\pm$5\,\%, volumen $\pm$10\,\%, centro $<$5\,\% de la diagonal.
-\item 30 piezas nunca vistas: IoU de forma \alert{0.40}.
-\end{itemize}
+\column{0.5\textwidth}
+\vspace{8mm}
+{\large\textbf{La métrica}}\\[2mm]
+¿Cuánto se superponen las dos piezas?\\[1mm]
+\alert{0} = nada, \alert{1} = idénticas.\\[9mm]
+{\large\textbf{La alineación}}\\[2mm]
+La pieza puede salir movida o girada.\\[1mm]
+La centramos, giramos y vemos si \alert{encaja}.
 \end{columns}
 \end{frame}
 
@@ -361,42 +346,51 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 \end{frame}
 
 % ================================================================== 8. Demo
-\begin{frame}[fragile]{Demo: el modelo corre en la laptop y lo comparamos con la referencia}
+\begin{frame}{Demo: describes una pieza y obtienes un modelo 3D}
+% Pieza de test 00905684: descripción recortada, código guardado de la corrida 20261210-it4 y render de la M5
 \centering
-\begin{tabular}{@{}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{\hspace{2mm}}c@{}}
-\scalebox{0.62}{\ilusB} &
-\raisebox{5mm}{\begin{tikzpicture}\draw[-{Latex[length=2.5mm]},line width=1.3pt,draw=tinta] (0,0) -- (1.6,0) node[midway,above,font=\footnotesize]{pesos LoRA};\end{tikzpicture}} &
-\scalebox{0.62}{\ilusC} &
-\raisebox{5mm}{\begin{tikzpicture}\draw[-{Latex[length=2.5mm]},line width=1.3pt,draw=tinta] (0,0) -- (1.1,0) node[midway,above,font=\footnotesize]{genera};\end{tikzpicture}} &
-\raisebox{-3mm}{\begin{tikzpicture}
-  \node[draw=bdverde,fill=bdverde!10,rounded corners=2pt,font=\footnotesize,align=center,minimum width=2.9cm,minimum height=0.7cm] (g) {Código generado};
-  \node[draw=gris,fill=black!5,rounded corners=2pt,font=\footnotesize,align=center,minimum width=2.9cm,minimum height=0.7cm,below=6mm of g] (r) {Código de referencia};
-  \draw[{Latex[length=1.8mm]}-{Latex[length=1.8mm]},bdazul,line width=0.9pt] (g.south) -- node[right,font=\footnotesize,text=bdazul]{comparar} (r.north);
-\end{tikzpicture}} \\
-{\footnotesize\bfseries Blackwell (molab)} & & {\footnotesize\bfseries Laptop M5 de Dylan} & & \\
-{\footnotesize\color{gris} entrenamiento: 93\,064 muestras} & & {\footnotesize\color{gris} inferencia local, sin internet} & &
-\end{tabular}
-
-\vspace{3mm}
-\begin{columns}[T]
-\column{0.5\textwidth}\small
-\textbf{Prompts de prueba} (nunca vistos al entrenar)
-\begin{enumerate}\footnotesize
-\item \textbf{\#00905684}: \textit{``\ldots{} A circle is drawn on a face, then scaled and transformed into a three-dimensional shape\ldots{} 0.75 units in height, width, and depth.''}
-\item \textbf{\#00045423}: \textit{``\ldots{} a rounded cylindrical object\ldots{} length of approximately 0.346, width of approximately 0.346, and height of 0.75.''}
-\end{enumerate}
-\column{0.46\textwidth}\footnotesize
-\textbf{Referencia de \#00905684} (lo que debería escribir)
-\begin{semiverbatim}\scriptsize
-part_1 = (cq.Workplane("XY")
-    .moveTo(0.3765, 0.3765)
-    .circle(0.3735).extrude(0.75))
-part_1 = (part_1.rotate((0,0,0), (1,0,0), 90)
-          .translate((0, 0.75, 0)))
-result = part_1
-\end{semiverbatim}
-\end{columns}
-\fuente{Se lee el código en vivo, se ejecuta y se compara con la referencia línea por línea. Plan B: video grabado antes.}
+\begin{tikzpicture}[
+  burbuja/.style={rounded corners=7pt,inner xsep=3.5mm,inner ysep=2.5mm,align=left,font=\small},
+  quien/.style={font=\footnotesize\bfseries,text=gris,inner sep=1pt}]
+  \useasboundingbox (0,0.3) rectangle (14,-6.9);
+  % usuario
+  \begin{scope}
+    \clip (13.5,-0.65) circle (0.5);
+    \node[inner sep=0pt] at (13.5,-0.65) {\includegraphics[width=1.02cm]{retratos/member5.png}};
+  \end{scope}
+  \node[quien,anchor=east] at (12.6,0.1) {Ana};
+  \node[burbuja,fill=bdazul,text=white,anchor=north east,text width=10.6cm] (u) at (12.8,-0.15)
+    {A circle is drawn on a face, then scaled and transformed into a \mbox{three-dimensional} shape \ldots{} 0.75 units in height, width, and depth.};
+  % modelo: código
+  \node[inner sep=0pt] at (0.5,-2.45) {\includegraphics[width=1cm]{cadejos_logo.png}};
+  \node[quien,anchor=west] at (1.4,-1.7) {CADejos};
+  \node[fill=tinta,rounded corners=5pt,anchor=north west,minimum width=9.35cm,minimum height=3.95cm] (c) at (1.2,-1.95) {};
+  \begin{scope}
+    \clip[rounded corners=5pt] (c.south west) rectangle (c.north east);
+    \fill[black!70] (c.north west) rectangle ([yshift=-4.5mm]c.north east);
+  \end{scope}
+  \foreach \x/\col in {3/bdrojo,6/oro,9/bdverde} \fill[\col] ([xshift=\x mm,yshift=-2.25mm]c.north west) circle (0.9mm);
+  \node[font=\ttfamily\scriptsize,text=white] at ([yshift=-2.25mm]c.north) {bash};
+  \node[anchor=north west,align=left,inner sep=0pt,font=\ttfamily\fontsize{6.5}{8}\selectfont,text=white] at ([xshift=2.5mm,yshift=-6mm]c.north west)
+    {import cadquery as cq\\
+     \textcolor{black!45}{\# Part 1:\ new}\\
+     part\_1 = (\\
+     ~~~~cq.Workplane(\textcolor{oro}{"XY"})\\
+     ~~~~.moveTo(\textcolor{bdverde!60}{0.3765}, \textcolor{bdverde!60}{0.3765})\\
+     ~~~~.circle(\textcolor{bdverde!60}{0.3735})\\
+     ~~~~.extrude(\textcolor{bdverde!60}{0.75})\\
+     )\\
+     part\_1 = part\_1.rotate((\textcolor{bdverde!60}{0}, \textcolor{bdverde!60}{0}, \textcolor{bdverde!60}{0}), (\textcolor{bdverde!60}{1}, \textcolor{bdverde!60}{0}, \textcolor{bdverde!60}{0}), \textcolor{bdverde!60}{90}).translate((\textcolor{bdverde!60}{0}, \textcolor{bdverde!60}{0.75}, \textcolor{bdverde!60}{0}))\\
+     result = part\_1};
+  % modelo: pieza
+  \node[burbuja,fill=black!7,anchor=north west,minimum height=3.95cm,inner xsep=2.5mm,align=center] (p) at ([xshift=2.5mm]c.north east)
+    {\includegraphics[width=2.35cm]{chat_00905684.png}\\[1mm]\textcolor{bdverdeosc}{\textbf{IoU = 1.00}}};
+  % barra de escritura
+  \draw[black!25,fill=white,rounded corners=3.5mm] (0,-6.15) rectangle (14,-6.85);
+  \node[anchor=west,font=\small,text=gris] at (0.35,-6.5) {Describe una pieza\ldots};
+  \fill[bdverde] (13.6,-6.5) circle (0.24);
+  \draw[white,line width=1.2pt,line cap=round] (13.6,-6.62) -- (13.6,-6.38) (13.5,-6.48) -- (13.6,-6.38) -- (13.7,-6.48);
+\end{tikzpicture}
 \end{frame}
 
 % ================================================================== 9. Referencias
