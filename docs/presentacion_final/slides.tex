@@ -167,8 +167,7 @@
 \textbf{Qué construimos}: un modelo que lee la descripción de una pieza en texto y escribe su programa CadQuery.
 \column{0.54\textwidth}
 \centering
-\includegraphics[width=0.78\linewidth]{01_dataset.jpg}\\[1mm]
-\pie{Del texto al código CadQuery y a la pieza.}
+\includegraphics[width=0.88\linewidth]{01_dataset.jpg}
 \end{columns}
 \vspace{1mm}
 \begin{block}{Pregunta}
@@ -178,7 +177,7 @@
 
 % ================================================================== 4. Dataset
 \begin{frame}{Descripción del dataset}
-\vspace{3mm}
+\textbf{División del dataset}\\[2mm]
 \centering
 \begin{tikzpicture}
   \def\W{13}
@@ -191,10 +190,11 @@
     node[left,font=\footnotesize,text=tinta] {Validación: 8\,744 (5\,\%)};
   \draw[bdrojo,line width=0.8pt] (0.975*\W,0) -- (0.975*\W,-0.8) -- (0.80*\W,-0.8)
     node[left,font=\footnotesize,text=tinta] {Prueba: 8\,744 (5\,\%)};
-\end{tikzpicture}\\[1mm]
-\pie{División del dataset.}
+\end{tikzpicture}
 
 \vspace{4mm}
+\raggedright
+\textbf{Preprocesamiento}\\[2mm]
 \centering
 \begin{tikzpicture}[
     paso/.style={draw=bdazul, fill=bdazul!7, rounded corners=2pt, align=center, font=\small,
@@ -205,8 +205,7 @@
 \node[paso, right=5mm of b] (c) {\textbf{3.} Quitar de entrenamiento los duplicados de validación y prueba};
 \node[paso, right=5mm of c, draw=bdverde, fill=bdverde!8] (d) {\textbf{4.} Ejecutar cada referencia; las que fallan se excluyen};
 \draw[f] (a) -- (b); \draw[f] (b) -- (c); \draw[f] (c) -- (d);
-\end{tikzpicture}\\[1mm]
-\pie{Preprocesamiento de las muestras.}
+\end{tikzpicture}
 
 \vspace{2mm}
 \small Quedan \alert{93\,064} muestras de entrenamiento.
@@ -220,8 +219,7 @@
 \scalebox{0.85}{\ilusC} & \scalebox{0.85}{\ilusA} & \scalebox{0.85}{\ilusB} \\[0mm]
 {\small\bfseries Apple M5} & {\small\bfseries NVIDIA A100 (vGPU)} & {\small\bfseries RTX PRO 6000 Blackwell} \\
 {\small\color{bdazul}\bfseries 16 GB de memoria unificada} & {\small\color{bdazul}\bfseries 80 GB de VRAM} & {\small\color{bdazul}\bfseries 96 GB de VRAM}
-\end{tabular}\\[1.5mm]
-\pie{Aceleradores utilizados.}
+\end{tabular}
 
 \vspace{0.5mm}
 \begin{table}
@@ -261,8 +259,7 @@ part\_1 = (cq.Workplane("XY")\\
 result = part\_1};
 \draw[flecha] (p) -- (m);
 \draw[flecha] (m) -- (c);
-\end{tikzpicture}\\[1mm]
-\pie{Flujo del modelo: de la descripción al código CadQuery.}
+\end{tikzpicture}
 
 \vspace{1.5mm}
 \begin{columns}[T]
@@ -311,8 +308,7 @@ result = part\_1};
   \fill[piezaB] (1.95,-1.95) rectangle ++(0.22,0.22);
   \node[anchor=west,font=\footnotesize] at (2.2,-1.84) {generada};
   \node[anchor=west,font=\footnotesize,text=gris] at (3.75,-1.84) {1 = idénticas};
-\end{tikzpicture}\\[1mm]
-\pie{Definición gráfica de la IoU.}
+\end{tikzpicture}
 
 \vspace{2mm}
 \normalsize
@@ -349,18 +345,18 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 % ================================================================== 8. Resultados
 \begin{frame}{Resultados de prueba}
 \begin{columns}[T]
-\column{0.40\textwidth}
+\column{0.49\textwidth}
 \centering
-\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\\
-\pie{Pérdida de validación (M5 a trazos).}\vspace{1.5mm}
-\includegraphics[width=\linewidth,height=0.23\textheight,keepaspectratio]{fig5_outcome.pdf}\\
-\pie{Validez del código generado.}
-\column{0.58\textwidth}
+\includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{fig5_outcome.pdf}\\[0.5mm]
+\pie{Validez del código generado.}\vspace{3mm}
+\includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\[0.5mm]
+\pie{IoU de forma en 50 piezas (IC 95\,\%).}
+\column{0.49\textwidth}
 \centering
-\includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\
-\pie{IoU de forma en 50 piezas de prueba (IC 95\,\%).}\vspace{1mm}
-\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
-\pie{Piezas generadas por el modelo de la Blackwell.}
+\includegraphics[width=\linewidth,height=0.31\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\\[0.5mm]
+\pie{Pérdida de validación (M5 a trazos).}\vspace{1mm}
+\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
+\pie{Piezas del modelo de la Blackwell.}
 \end{columns}
 \end{frame}
 
@@ -379,10 +375,9 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 \end{tikzpicture}} \\
 {\footnotesize\bfseries Blackwell (molab)} & & {\footnotesize\bfseries Laptop M5 de Dylan} & & \\
 {\footnotesize\color{gris} entrenamiento: 93\,064 muestras} & & {\footnotesize\color{gris} inferencia local, sin internet} & &
-\end{tabular}\\[1mm]
-\pie{Flujo de la demostración en vivo.}
+\end{tabular}
 
-\vspace{1mm}
+\vspace{3mm}
 \begin{columns}[T]
 \column{0.5\textwidth}\small
 \textbf{Prompts de prueba} (nunca vistos al entrenar)
