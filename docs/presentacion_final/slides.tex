@@ -121,8 +121,8 @@
 \colorlet{piezaB}{bdrojo!70!white}
 \tikzset{iso/.style={x={(0.62cm,0cm)},y={(0cm,0.62cm)},z={(0.3cm,0.2cm)}}}
 
-\title{Del texto a la pieza 3D}
-\subtitle{Ajuste fino de Qwen3-1.7B con LoRA para generar código CadQuery}
+\title{Generación de código CAD con lenguaje natural}
+\subtitle{Ajuste fino de Qwen3-1.7B con LoRA para escribir CadQuery}
 \author{Equipo CADejos}
 \institute{Costa Rica Big Data School 2026 · CeNAT / CNCA}
 \date{11 de diciembre de 2026}
@@ -228,12 +228,12 @@ Acelerador & Memoria & Entrenamiento & Tiempo \\
 \midrule
 A100 (vGPU) & 80 GB & 800 muestras & 7 min \\
 Apple M5 & 16 GB & 3\,500 muestras & 2 h 34 min$^*$ \\
-RTX PRO 6000 Blackwell & 96 GB & \textbf{93\,064 muestras} & \textbf{2 h 50 min} \\
+RTX PRO 6000 Blackwell & 96 GB & \textbf{93\,064 muestras} & \textbf{2 h 44 min} \\
 \bottomrule
 \end{tabular}
 \end{table}
 \vspace{-2mm}
-{\footnotesize Con 400 muestras, la M5 reproduce la IoU de la A100 (0.319 vs.\ 0.320). $^*$Incluye $\sim$18 min en suspensión.}
+{\footnotesize Con 400 muestras, la M5 iguala la IoU de forma de la A100 (0.576 vs.\ 0.580). $^*$Incluye $\sim$18 min en suspensión.}
 \end{frame}
 
 % ================================================================== 6. Método
@@ -334,7 +334,7 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 \item $\mathbf{c}$: centro de la caja envolvente.
 \item $O\subset SO(3)$: \alert{24 rotaciones propias del cubo}; sin reflexiones (conserva la quiralidad).
 \item Tolerancias: dimensiones $\pm$5\,\%, volumen $\pm$10\,\%, centro $<$5\,\% de la diagonal.
-\item 30 piezas nunca vistas: IoU 0.27 $\rightarrow$ \alert{0.40} de forma.
+\item 30 piezas nunca vistas: IoU de forma \alert{0.40}.
 \end{itemize}
 \end{columns}
 \end{frame}
@@ -347,13 +347,13 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 \includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\\
 {\scriptsize\color{gris}Pérdida de validación por corrida}\\[2mm]
 \includegraphics[width=\linewidth,height=0.23\textheight,keepaspectratio]{fig5_outcome.pdf}\\
-{\scriptsize\color{gris}Código válido o falla (original y ajustado con 93\,064)}
+{\scriptsize\color{gris}Código válido o falla (93\,064 muestras)}
 \column{0.58\textwidth}
 \centering
 \includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\
-{\scriptsize\color{gris}IoU media por corrida (IC 95\,\%)}\\[1mm]
+{\scriptsize\color{gris}IoU de forma por corrida (IC 95\,\%)}\\[1mm]
 \includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
-{\scriptsize\color{gris}Referencia $\cdot$ ajustado $\cdot$ superposición. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
+{\scriptsize\color{gris}Piezas del modelo de la Blackwell (93\,064 muestras)}
 \end{columns}
 \end{frame}
 

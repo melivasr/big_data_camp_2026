@@ -121,8 +121,8 @@
 \colorlet{piezaB}{bdrojo!70!white}
 \tikzset{iso/.style={x={(0.62cm,0cm)},y={(0cm,0.62cm)},z={(0.3cm,0.2cm)}}}
 
-\title{From Text to 3D Part}
-\subtitle{Fine-tuning Qwen3-1.7B with LoRA to generate CadQuery code}
+\title{CAD Code Generation from Natural Language}
+\subtitle{Fine-tuning Qwen3-1.7B with LoRA to write CadQuery}
 \author{Team CADejos}
 \institute{Costa Rica Big Data School 2026 $\cdot$ CeNAT / CNCA}
 \date{December 11, 2026}
@@ -228,12 +228,12 @@ Accelerator & Memory & Training & Time \\
 \midrule
 A100 (vGPU) & 80 GB & 800 samples & 7 min \\
 Apple M5 & 16 GB & 3,500 samples & 2 h 34 min$^*$ \\
-RTX PRO 6000 Blackwell & 96 GB & \textbf{93,064 samples} & \textbf{2 h 50 min} \\
+RTX PRO 6000 Blackwell & 96 GB & \textbf{93,064 samples} & \textbf{2 h 44 min} \\
 \bottomrule
 \end{tabular}
 \end{table}
 \vspace{-2mm}
-{\footnotesize With 400 samples, the M5 reproduces the A100 IoU (0.319 vs.\ 0.320). $^*$Includes $\sim$18 min of sleep.}
+{\footnotesize With 400 samples, the M5 reproduces the A100 shape IoU (0.576 vs.\ 0.580). $^*$Includes $\sim$18 min of sleep.}
 \end{frame}
 
 % ================================================================== 6. Método
@@ -334,7 +334,7 @@ Shape & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_B,\
 \item $\mathbf{c}$: bounding-box center.
 \item $O\subset SO(3)$: \alert{24 proper rotations of the cube}; no reflections (chirality is kept).
 \item Tolerances: dimensions $\pm$5\,\%, volume $\pm$10\,\%, center $<$5\,\% of the diagonal.
-\item 30 unseen parts: IoU 0.27 $\rightarrow$ \alert{0.40} shape IoU.
+\item 30 unseen parts: shape IoU \alert{0.40}.
 \end{itemize}
 \end{columns}
 \end{frame}
@@ -351,9 +351,9 @@ Shape & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_B,\
 \column{0.58\textwidth}
 \centering
 \includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{fig2b_iou_runs_en.pdf}\\
-{\scriptsize\color{gris}Mean IoU per run (95\,\% CI)}\\[1mm]
+{\scriptsize\color{gris}Shape IoU per run (95\,\% CI)}\\[1mm]
 \includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{fig8_blender_renders_en.pdf}\\[0.5mm]
-{\scriptsize\color{gris}Reference $\cdot$ fine-tuned $\cdot$ overlay. IoU: 1.00, 0.95, 0.67, 0.33, 0.22}
+{\scriptsize\color{gris}Parts from the Blackwell model (93,064 samples)}
 \end{columns}
 \end{frame}
 

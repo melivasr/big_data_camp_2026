@@ -115,7 +115,7 @@ def aligned_stats(runs: dict, main: str) -> dict | None:
     per = {
         k: {
             key: np.mean(list(v(rs, key).values()))
-            for key in ("iou_cruda", "iou_alineada", "iou_alineada_nula")
+            for key in ("iou_cruda", "iou_centrada", "iou_forma", "iou_forma_nula")
         }
         for k, rs in al.items()
     }
@@ -124,10 +124,10 @@ def aligned_stats(runs: dict, main: str) -> dict | None:
         1
         for x in rows
         if x["modelo"] == "lora"
-        and x["giro_90"] == "1"
-        and float(x["iou_rot24"] or 0) - float(x["iou_cruda"] or 0) > 0.1
+        and x["giro_forma"] == "1"
+        and float(x["iou_forma"] or 0) - float(x["iou_cruda"] or 0) > 0.1
     )
-    base = v(rows, "iou_alineada", "base")
+    base = v(rows, "iou_forma", "base")
     out = {
         "per": per,
         "turned": turned,
@@ -138,7 +138,7 @@ def aligned_stats(runs: dict, main: str) -> dict | None:
     if others:
         a = others[0]
         d = {}
-        for key in ("iou_cruda", "iou_alineada"):
+        for key in ("iou_cruda", "iou_forma"):
             x, y = v(al[a], key), v(rows, key)
             diff = np.array([y[u] - x[u] for u in x if u in y])
             d[key] = (diff.mean(), bootstrap_ci(diff))
@@ -444,47 +444,63 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
     cmp_ma = np.mean([float(x["iou_lora_a100"]) for x in cmp]) if cmp else 0.0
     cmp_mm = np.mean([float(x["iou_lora_m5"]) for x in cmp]) if cmp else 0.0
     cmp_ex = sum(x["ejecuta_lora_m5"] == "1" for x in cmp)
+    slot = next((x for x in cmp if x["uid"] == "00719412"), None)
+    slot_es = slot_en = ""
+    if slot and slot.get("iou_forma_m5"):
+        a_, b_ = float(slot["iou_lora_m5"]), float(slot["iou_forma_m5"])
+        slot_es = (
+            " La última fila es la predicción de la M5 en la pose de la IoU de forma (figura 4): la colisa pasa "
+            f"de IoU directa {n(a_, 2)} a {n(b_, 2)} de forma, porque solo estaba acostada."
+        )
+        slot_en = (
+            " The last row is the M5 prediction in the pose of the shape IoU (figure 4): the slot goes from "
+            f"direct IoU {n(a_, 2)} to {n(b_, 2)} shape IoU, because it was only lying flat."
+        )
     ali_es = ali_en = ""
     if S["ali"]:
         A = S["ali"]
-        per_es = "; ".join(
-            f"{short(k)} {n(x['iou_cruda'], 2)} → {n(x['iou_alineada'], 2)}"
-            for k, x in A["per"].items()
-        )
-        nul = np.mean([x["iou_alineada_nula"] for x in A["per"].values()])
-        ali_es = (
-            "La IoU alineada (align_iou.py) junta los centros de masa y se queda con la mejor de 28 orientaciones "
-            "fijas (24 giros de 90° y 4 que alinean los ejes de inercia), sin escalar: las descripciones del "
-            f"dataset no dicen la orientación de la pieza. (a) En {S['main']}, {A['turned']} piezas suben más de "
-            "0,1 al girarlas 90°; las que ya estaban bien orientadas quedan sobre la diagonal. (b) IoU media con "
-            f"LoRA, cruda → alineada: {per_es}. El modelo original apenas sube (alineada {n(A['base_ali'], 2)}): "
-            "su problema es que el código no corre. Alinear contra la referencia de otra pieza (barra nula) da "
-            f"≈{n(nul, 2)}: es lo que la alineación sube sin acertar la forma."
-        )
-        ali_en = (
-            "Aligned IoU (align_iou.py) matches the centers of mass and keeps the best of 28 fixed orientations "
-            "(24 quarter turns and 4 principal-axis alignments), without scaling: the dataset descriptions never "
-            f"state the part orientation. (a) In {S['main']}, {A['turned']} parts gain more than 0.1 after a 90° "
-            "turn; parts already in the right pose stay on the diagonal. (b) Mean LoRA IoU, raw → aligned: "
-            + "; ".join(
-                f"{short(k)} {n(x['iou_cruda'], 2)} → {n(x['iou_alineada'], 2)}"
+        nul = np.mean([x["iou_forma_nula"] for x in A["per"].values()])
+
+        def per(sep):
+            return "; ".join(
+                f"{short(k)} {n(x['iou_cruda'], 2)} {sep} {n(x['iou_centrada'], 2)} {sep} {n(x['iou_forma'], 2)}"
                 for k, x in A["per"].items()
             )
-            + f". The base model barely moves (aligned {n(A['base_ali'], 2)}): its problem is code that does not "
-            f"run. Aligning against another part's reference (null bar) gives ≈{n(nul, 2)}: what alignment adds "
-            "without getting the shape right."
+
+        ali_es = (
+            "Las tres variantes de IoU de la presentación, con volúmenes exactos por booleanas de OpenCascade. "
+            "Directa: sin mover la pieza. Centrada: el centro de la caja envolvente de la pieza generada se lleva "
+            "al de la referencia. De forma: la mejor de las 24 rotaciones propias del cubo, cada una centrada "
+            "así, sin reflexiones ni escala, y nunca menos que la directa ni que la centrada; las descripciones "
+            f"del dataset casi nunca dicen la pose. (a) En {S['main']}, {A['turned']} piezas suben más de 0,1 al "
+            "girarlas; las que ya estaban en su pose quedan sobre la diagonal. (b) IoU media con LoRA, directa → "
+            f"centrada → de forma: {per('→')}. El modelo original apenas sube (de forma {n(A['base_ali'], 2)}): "
+            "su problema es que el código no corre. Hacer lo mismo contra la referencia de otra pieza (barra "
+            f"nula) da ≈{n(nul, 2)}: es lo que las rotaciones suben sin acertar la forma."
+        )
+        ali_en = (
+            "The three IoU variants of the presentation, with exact volumes from OpenCascade booleans. Direct: "
+            "the part is not moved. Centered: the bounding-box center of the generated part is moved onto the "
+            "reference's. Shape: the best of the 24 proper rotations of the cube, each centered that way, with "
+            "no reflections or scaling, and never below direct or centered; the dataset descriptions almost "
+            f"never state the pose. (a) In {S['main']}, {A['turned']} parts gain more than 0.1 after a turn; "
+            "parts already in their pose stay on the diagonal. (b) Mean LoRA IoU, direct → centered → shape: "
+            f"{per('→')}. The base model barely moves (shape {n(A['base_ali'], 2)}): its problem is code that "
+            "does not run. Doing the same against another part's reference (null bar) gives "
+            f"≈{n(nul, 2)}: what the rotations add without getting the shape right."
         )
         if A["pair"]:
             a, d = A["pair"]
-            (dr, cr), (da, ca) = d["iou_cruda"], d["iou_alineada"]
+            (dr, cr), (da, ca) = d["iou_cruda"], d["iou_forma"]
             ali_es += (
-                f" Frente a {short(a)}, {S['main']} sube {sg(dr)} en IoU cruda ({ci2(cr)}) pero solo {sg(da)} en "
-                f"alineada ({ci2(ca)}): lo que más mejora con más datos es la orientación. La IoU cruda sigue "
-                "siendo la métrica principal."
+                f" Frente a {short(a)}, {S['main']} sube {sg(dr)} en IoU directa ({ci2(cr)}) y {sg(da)} en la "
+                f"de forma ({ci2(ca)}): buena parte de lo que mejora con más datos es la pose. La IoU directa "
+                "sigue siendo la métrica principal."
             )
             ali_en += (
-                f" Against {short(a)}, {S['main']} gains {sg(dr)} in raw IoU ({ci2(cr)}) but only {sg(da)} aligned "
-                f"({ci2(ca)}): what improves most with more data is the orientation. Raw IoU stays the main metric."
+                f" Against {short(a)}, {S['main']} gains {sg(dr)} in direct IoU ({ci2(cr)}) and {sg(da)} in shape "
+                f"IoU ({ci2(ca)}): much of what improves with more data is the pose. Direct IoU stays the main "
+                "metric."
             )
     gen_es = gen_en = ""
     if S["gen"] != S["main"]:
@@ -553,7 +569,7 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 ),
             ),
             (
-                "IoU cruda contra IoU alineada.",
+                "IoU directa, centrada y de forma.",
                 ali_es,
             ),
             (
@@ -614,8 +630,8 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                     "referencia es el sólido gris dentro de la predicción de LoRA, translúcida: el azul fuera del gris es "
                     "material de más y el gris que asoma sin azul es material que falta. Con IoU alta las dos coinciden; "
                     "en los casos intermedios la forma general se parece, pero faltan detalles del perfil o cambian el "
-                    "tamaño y la posición. La última fila es la misma predicción con la orientación de la IoU "
-                    "alineada (figura 4): la forma coincide con la referencia aunque el modelo la giró."
+                    "tamaño y la posición. La última fila es la misma predicción en la pose de la IoU de "
+                    "forma (figura 4), con su valor: la forma coincide con la referencia aunque el modelo la giró."
                     + gen_es
                 ),
             ),
@@ -630,9 +646,8 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                     "pero la acuesta y la IoU cae. El "
                     "modelo original falla en las mismas piezas en las dos máquinas. Cada máquina tiene su propio "
                     "marco, así que el tamaño aparente puede variar entre filas. Son pocas piezas: la comparación "
-                    "con todas las piezas está en las figuras de corridas, al principio de la hoja. La última fila es la "
-                    "predicción de la M5 alineada como en la figura 4: la colisa, con IoU cruda 0,09, llega a 0,80 "
-                    "porque solo estaba acostada."
+                    "con todas las piezas está en las figuras de corridas, al principio de la hoja."
+                    + slot_es
                 ),
             ),
         ]
@@ -683,7 +698,7 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
             ),
         ),
         (
-            "Raw IoU against aligned IoU.",
+            "Direct, centered and shape IoU.",
             ali_en,
         ),
         (
@@ -742,8 +757,8 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 "solid gray inside the translucent LoRA prediction: blue outside the gray is extra material, and gray "
                 "showing without blue is missing material. At high IoU both coincide; in the intermediate cases the "
                 "overall shape is similar, but profile details are missing or size and position change. The last "
-                "row is the same prediction in the pose of the aligned IoU (figure 4): the shape matches the "
-                "reference although the model turned it." + gen_en
+                "row is the same prediction in the pose of the shape IoU (figure 4), with its value: the shape "
+                "matches the reference although the model turned it." + gen_en
             ),
         ),
         (
@@ -755,9 +770,8 @@ def captions(S: dict, lang: str) -> list[tuple[str, str]]:
                 f"{cmp_ex} of {len(cmp)}. Both get the cylinder right; the M5 fixes the block the A100 lays on its "
                 "side; on the slot with two holes it gets the profile but lays it flat, so IoU drops. The base model fails on the same parts on both machines. "
                 "Each machine has its own frame, so apparent size may differ between rows. These are few parts: "
-                "the comparison over all parts is in the per-run figures at the top of the sheet. The last row is the "
-                "M5 prediction aligned as in figure 4: the slot, raw IoU 0.09, reaches 0.80 because it was only lying "
-                "flat."
+                "the comparison over all parts is in the per-run figures at the top of the sheet."
+                + slot_en
             ),
         ),
     ]

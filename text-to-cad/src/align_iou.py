@@ -14,6 +14,10 @@ Reglas fijas, iguales para toda corrida y todo modelo:
   ambiguos). La IoU alineada es la mayor de las 28.
 - No se escala: las medidas vienen en la descripción, así que un error de tamaño es del modelo.
 
+Además calcula las variantes de la presentación (como text-to-cad-M5/evaluar_cad.py): iou_centrada, con el
+centro de la caja envolvente en vez del de masa, e iou_forma, la mejor de las 24 rotaciones del cubo centradas
+así, nunca menos que la cruda ni la centrada. Las figuras del artículo usan esas; --export guarda esa pose.
+
 Elegir la mejor de 28 orientaciones siempre sube un poco la IoU, aunque la forma no tenga nada que ver. Para
 medirlo, la línea nula alinea cada predicción contra la referencia de otra pieza (una permutación sin puntos
 fijos, semilla 42): lo que la IoU alineada supere a la nula es acierto de forma.
@@ -40,7 +44,15 @@ import numpy as np
 from cad_exec import extract_code
 from common import RESULTS, load_split, read_jsonl, reference_code
 
-KEYS = ("iou_cruda", "iou_centro", "iou_inercia", "iou_rot24", "iou_alineada")
+KEYS = (
+    "iou_cruda",
+    "iou_centro",
+    "iou_inercia",
+    "iou_rot24",
+    "iou_alineada",
+    "iou_centrada",
+    "iou_forma",
+)
 
 
 # ------------------------------------------------------------------ geometría (en el subproceso)
@@ -81,6 +93,35 @@ def rigid(shape, rot: np.ndarray, c_from: np.ndarray, c_to: np.ndarray):
     return cq.Shape.cast(BRepBuilderAPI_Transform(shape.wrapped, tr, True).Shape())
 
 
+def bbox_center(shape) -> np.ndarray:
+    c = shape.BoundingBox().center
+    return np.array([c.x, c.y, c.z])
+
+
+def shape_ious(pred, ref) -> tuple[dict, object]:
+    """Las variantes de la presentación (text-to-cad-M5/evaluar_cad.py), con el centro de la caja envolvente.
+
+    Directa = iou_cruda; centrada: el centro de la caja de la predicción sobre el de la referencia; de forma:
+    la mejor de las 24 rotaciones del cubo, cada una centrada así, y nunca menos que la directa ni la
+    centrada. Devuelve también la predicción en la pose que da la IoU de forma.
+    """
+    from cad_exec import _iou
+
+    z, eye = np.zeros(3), np.eye(3)
+    cr = bbox_center(ref)
+    cruda = _iou(pred, ref)
+    centrada_s = rigid(pred, eye, bbox_center(pred), cr)
+    poses = [(cruda, pred, 0), (_iou(centrada_s, ref), centrada_s, 0)]
+    for r in cube_rotations():
+        if np.allclose(r, eye):
+            continue
+        g = rigid(pred, r, z, z)
+        g = rigid(g, eye, bbox_center(g), cr)
+        poses.append((_iou(g, ref), g, 1))
+    forma, best, girada = max(poses, key=lambda x: x[0])
+    return {"iou_centrada": poses[1][0], "iou_forma": forma, "giro_forma": girada}, best
+
+
 def aligned_ious(pred, ref, export: str | None = None) -> dict:
     """IoU cruda, con centro de masa y alineada. Con export, guarda en ese STL la predicción alineada."""
     from cad_exec import _iou
@@ -100,19 +141,18 @@ def aligned_ious(pred, ref, export: str | None = None) -> dict:
         for s in itertools.product((1, -1), repeat=3)
         if np.linalg.det(r := er @ np.diag(s) @ ep.T) > 0
     ]
-    best_in, r_in = max(inertia, key=lambda x: x[0])
+    best_in, _ = max(inertia, key=lambda x: x[0])
     out["iou_rot24"] = best24
     out["iou_inercia"] = best_in
     out["iou_alineada"] = max(best24, best_in)
     out["giro_90"] = int(not np.allclose(r24, np.eye(3)))
-    if (
-        export
-    ):  # la orientación que da la IoU alineada, para dibujarla (paper_render.py)
+    forma, pose = shape_ious(pred, ref)
+    out.update(forma)
+    if export:  # la pose de la IoU de forma, para dibujarla (paper_render.py)
         import cadquery as cq
 
-        best = r24 if best24 >= best_in else r_in
         Path(export).parent.mkdir(parents=True, exist_ok=True)
-        cq.exporters.export(cq.Workplane().add(rigid(pred, best, cp, cr)), export)
+        cq.exporters.export(cq.Workplane().add(pose), export)
     return out
 
 
@@ -216,9 +256,7 @@ def export_aligned(args) -> None:
     ]
     with ThreadPoolExecutor(args.n_jobs) as ex:
         res = list(ex.map(lambda j: run_job(j, args.timeout), jobs))
-    summary = {
-        u: round(o.get("iou_alineada", 0.0), 4) for u, o in zip(args.export, res)
-    }
+    summary = {u: round(o.get("iou_forma", 0.0), 4) for u, o in zip(args.export, res)}
     (out_dir / "iou_alineada.json").write_text(
         json.dumps(summary, indent=1), encoding="utf-8"
     )
@@ -290,6 +328,7 @@ def main():
         "ok",
         *KEYS,
         "giro_90",
+        "giro_forma",
         *(f"{k}_nula" for k in KEYS),
         "error",
     ]
@@ -333,6 +372,31 @@ def main():
             f"{v('iou_rot24').mean():.3f} | **{a[0]:.3f}** ({a[1]:.3f}–{a[2]:.3f}) | {nul[0]:.3f} | "
             f"{gain[0]:+.3f} ({gain[1]:+.3f} a {gain[2]:+.3f}) | {(v('iou_cruda') >= 0.5).sum()} → "
             f"{(v('iou_alineada') >= 0.5).sum()} | {turned} |"
+        )
+    lines += [
+        "",
+        "## IoU de la presentación (centro de la caja envolvente, 24 rotaciones del cubo)",
+        "",
+        "| Modelo | Directa | Centrada | **De forma** | De forma nula | Forma − nula | IoU ≥ 0.5 directa → forma | Mejor girada |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for tag in args.tags:
+        o = [x for x in out if x["modelo"] == tag]
+
+        def v(k, o=o):
+            return np.array([float(x.get(k) or 0.0) for x in o])
+
+        c, fo, nul = (
+            mean_ci(v("iou_cruda")),
+            mean_ci(v("iou_forma")),
+            mean_ci(v("iou_forma_nula")),
+        )
+        gain = mean_ci(v("iou_forma") - v("iou_forma_nula"))
+        lines.append(
+            f"| {tag} | {c[0]:.3f} ({c[1]:.3f}–{c[2]:.3f}) | {v('iou_centrada').mean():.3f} | "
+            f"**{fo[0]:.3f}** ({fo[1]:.3f}–{fo[2]:.3f}) | {nul[0]:.3f} | "
+            f"{gain[0]:+.3f} ({gain[1]:+.3f} a {gain[2]:+.3f}) | {(v('iou_cruda') >= 0.5).sum()} → "
+            f"{(v('iou_forma') >= 0.5).sum()} | {int(v('giro_forma').sum())} |"
         )
     (d / "resumen_alineada.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
