@@ -100,11 +100,12 @@
 \end{tikzpicture}}
 
 % Bloque de autor estilo IEEE: nombre, correo, institución
-\newcommand{\autor}[4]{%
+\newcommand{\autor}[5]{%
   \begin{minipage}[t]{0.3\textwidth}\centering
-  \includegraphics[height=1.55cm]{retratos/#1}\\[0.8mm]
-  {\small\bfseries #2}\\[0.6mm]
-  {\footnotesize\ttfamily\color{bdazul} #3}\\[0.4mm]
+  \includegraphics[height=1.3cm]{retratos/#1}\\[0.2mm]
+  {\small\bfseries #2}\\[0.2mm]
+  {\footnotesize #5}\\[0.2mm]
+  {\footnotesize\ttfamily\color{bdazul} #3}\\[0.1mm]
   {\footnotesize\itshape\color{gris} #4}
   \end{minipage}}
 
@@ -144,16 +145,16 @@
 
 % ================================================================== 2. Autores (estilo IEEE)
 \begin{frame}{Autores}
-\vspace*{-1mm}
+\vspace*{2.5mm}
 \centering
-\autor{member1.png}{Aarón Salas Alvarado}{aasalas@estudiantec.cr}{TEC}\hfill
-\autor{member5.png}{Ana Melissa Vásquez Rojas}{anavasquez@estudiantec.cr}{TEC}\hfill
-\autor{member2.png}{Alejandro Arroyo Valle}{alearroyov98@estudiantec.cr}{TEC}
+\autor{member1.png}{Aarón Salas Alvarado}{aasalas@estudiantec.cr}{TEC}{Est. de Ing. Electrónica}\hfill
+\autor{member5.png}{Ana Melissa Vásquez Rojas}{anavasquez@estudiantec.cr}{TEC}{Est. de Ing. en Computadores}\hfill
+\autor{member2.png}{Alejandro Arroyo Valle}{alearroyov98@estudiantec.cr}{TEC}{Est. de Maestría en Computación}
 
 \vspace{1.5mm}
 \hspace*{0.17\textwidth}%
-\autor{member3.png}{Dylan Navarro Badilla}{dylan.navarro@ucr.ac.cr}{UCR}\hfill
-\autor{member4.png}{Marcelo Siles Lobo}{marcelo.siles@ucr.ac.cr}{UCR}%
+\autor{member3.png}{Dylan Navarro Badilla}{dylan.navarro@ucr.ac.cr}{UCR}{Físico}\hfill
+\autor{member4.png}{Marcelo Siles Lobo}{marcelo.siles@ucr.ac.cr}{UCR}{Físico}%
 \hspace*{0.17\textwidth}
 \end{frame}
 
