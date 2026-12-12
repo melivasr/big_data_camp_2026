@@ -1,0 +1,45 @@
+{
+  "run": "20261211-1744-molab-completo (GGUF Q8_0)",
+  "pieces": [
+    {
+      "uid": "00905684",
+      "iou_lora": 1.0,
+      "iou_aligned": 1.0,
+      "gt": "stl/gt/00905684.stl",
+      "lora": "stl/lora/00905684.stl",
+      "lora_aligned": "stl/al/00905684.stl"
+    },
+    {
+      "uid": "00430292",
+      "iou_lora": 0.9422703837014277,
+      "iou_aligned": 0.9422703837014277,
+      "gt": "stl/gt/00430292.stl",
+      "lora": "stl/lora/00430292.stl",
+      "lora_aligned": "stl/al/00430292.stl"
+    },
+    {
+      "uid": "00068493",
+      "iou_lora": 0.1567276095328829,
+      "iou_aligned": 0.9255943866339882,
+      "gt": "stl/gt/00068493.stl",
+      "lora": "stl/lora/00068493.stl",
+      "lora_aligned": "stl/al/00068493.stl"
+    },
+    {
+      "uid": "00714158",
+      "iou_lora": 0.3401989977525324,
+      "iou_aligned": 0.9948693233818513,
+      "gt": "stl/gt/00714158.stl",
+      "lora": "stl/lora/00714158.stl",
+      "lora_aligned": "stl/al/00714158.stl"
+    },
+    {
+      "uid": "00311111",
+      "iou_lora": 0.09172540661831859,
+      "iou_aligned": 0.38401495206567166,
+      "gt": "stl/gt/00311111.stl",
+      "lora": "stl/lora/00311111.stl",
+      "lora_aligned": "stl/al/00311111.stl"
+    }
+  ]
+}
