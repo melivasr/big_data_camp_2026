@@ -37,7 +37,10 @@
 \setbeamercolor{block body}{bg=bdverde!7,fg=tinta}
 \setbeamercolor{standout}{bg=bdverde,fg=white}
 \setbeamerfont{frametitle}{size=\large}
-\setbeamertemplate{caption}[numbered]
+% Pies con formato IEEE: "Fig. 1. Título." debajo de la figura; "TABLA I" y título en versalitas encima de la tabla
+\renewcommand{\thetable}{\Roman{table}}
+\setbeamertemplate{caption}{\parbox{\linewidth}{\centering\rmfamily\footnotesize TABLE~\thetable\\[-0.3mm]\textsc{\insertcaption}}}
+\newcommand{\pie}[1]{\refstepcounter{figure}{\rmfamily\footnotesize Fig.~\thefigure.~~#1\par}}
 \setbeamertemplate{bibliography item}[text]
 \setbeamercolor{bibliography item}{fg=tinta}
 \setbeamerfont{bibliography item}{size=\scriptsize}
@@ -49,7 +52,7 @@
 \setbeamercolor{bibliography entry title}{fg=tinta}
 \setbeamercolor{bibliography entry location}{fg=gris}
 \setbeamercolor{bibliography entry note}{fg=gris}
-\setbeamerfont{caption}{size=\small}
+\setbeamerfont{caption}{size=\footnotesize}
 \setbeamercolor{caption name}{fg=tinta}
 
 \graphicspath{{figuras/}}
@@ -164,9 +167,9 @@
 \textbf{What we built}: a model that reads a text description of a part and writes its CadQuery program.
 \column{0.54\textwidth}
 \centering
-\includegraphics[width=0.92\linewidth]{01_dataset.jpg}
+\includegraphics[width=0.88\linewidth]{01_dataset.jpg}
 \end{columns}
-\vspace{-2mm}
+\vspace{1mm}
 \begin{block}{Question}
 Does Qwen3-1.7B \cite{qwen3}, fine-tuned on Text-to-CadQuery samples \cite{xie2026}, generate better parts than the base model on the same parts?
 \end{block}
@@ -218,7 +221,7 @@ Does Qwen3-1.7B \cite{qwen3}, fine-tuned on Text-to-CadQuery samples \cite{xie20
 {\small\color{bdazul}\bfseries 16 GB unified memory} & {\small\color{bdazul}\bfseries 80 GB VRAM} & {\small\color{bdazul}\bfseries 96 GB VRAM}
 \end{tabular}
 
-\vspace{-3mm}
+\vspace{0.5mm}
 \begin{table}
 \caption{Hardware and training time per run}
 \small
@@ -226,14 +229,14 @@ Does Qwen3-1.7B \cite{qwen3}, fine-tuned on Text-to-CadQuery samples \cite{xie20
 \toprule
 Accelerator & Memory & Training & Time \\
 \midrule
-A100 (vGPU) & 80 GB & 800 samples & 7 min \\
+A100 (vGPU) & 80 GB & 400 samples & 4 min \\
 Apple M5 & 16 GB & 3,500 samples & 2 h 34 min$^*$ \\
 RTX PRO 6000 Blackwell & 96 GB & \textbf{93,064 samples} & \textbf{2 h 44 min} \\
 \bottomrule
 \end{tabular}
 \end{table}
 \vspace{-2mm}
-{\footnotesize With 400 samples, the M5 reproduces the A100 shape IoU (0.576 vs.\ 0.580). $^*$Includes $\sim$18 min of sleep.}
+{\footnotesize $^*$Includes $\sim$18 min of sleep.}
 \end{frame}
 
 % ================================================================== 6. Método
@@ -307,7 +310,7 @@ result = part\_1};
   \node[anchor=west,font=\footnotesize,text=gris] at (3.75,-1.84) {1 = identical};
 \end{tikzpicture}
 
-\vspace{4mm}
+\vspace{2mm}
 \normalsize
 \[
 \mathsf{IoU}(A,B)=\frac{V(A\cap B)}{V(A)+V(B)-V(A\cap B)}
@@ -331,10 +334,9 @@ Shape & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_B,\
 \end{table}
 \vspace{-3mm}
 \begin{itemize}\footnotesize
-\item $\mathbf{c}$: bounding-box center.
-\item $O\subset SO(3)$: \alert{24 proper rotations of the cube}; no reflections (chirality is kept).
-\item Tolerances: dimensions $\pm$5\,\%, volume $\pm$10\,\%, center $<$5\,\% of the diagonal.
-\item 30 unseen parts: shape IoU \alert{0.40}.
+\item Both parts are centered ($\mathbf{c}$ = center).
+\item We try \alert{24 rotations} and keep the best match.
+\item Average score on 30 unseen parts: \alert{0.40}.
 \end{itemize}
 \end{columns}
 \end{frame}
@@ -342,18 +344,18 @@ Shape & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_B,\
 % ================================================================== 8. Resultados
 \begin{frame}{Test results}
 \begin{columns}[T]
-\column{0.40\textwidth}
+\column{0.49\textwidth}
 \centering
-\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{fig1b_val_loss_runs_en.pdf}\\
-{\scriptsize\color{gris}Validation loss per run}\\[2mm]
-\includegraphics[width=\linewidth,height=0.23\textheight,keepaspectratio]{fig5_outcome_en.pdf}\\
-{\scriptsize\color{gris}Valid code or failure (base vs.\ 93,064 samples)}
-\column{0.58\textwidth}
+\includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{fig5_outcome_en.pdf}\\[0.5mm]
+\pie{Validity of the generated code.}\vspace{3mm}
+\includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{fig2b_iou_runs_en.pdf}\\[0.5mm]
+\pie{Shape IoU on 50 test parts (95\,\% CI).}
+\column{0.49\textwidth}
 \centering
-\includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{fig2b_iou_runs_en.pdf}\\
-{\scriptsize\color{gris}Shape IoU per run (95\,\% CI)}\\[1mm]
-\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{fig8_blender_renders_en.pdf}\\[0.5mm]
-{\scriptsize\color{gris}Parts from the Blackwell model (93,064 samples)}
+\includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{fig1b_val_loss_runs_en.pdf}\\[0.5mm]
+\pie{Validation loss (dashed: M5).}\vspace{1mm}
+\includegraphics[width=\linewidth,height=0.47\textheight,keepaspectratio]{fig8_blender_renders_en.pdf}\\[0.5mm]
+\pie{Base model (red) and Blackwell (blue).}
 \end{columns}
 \end{frame}
 

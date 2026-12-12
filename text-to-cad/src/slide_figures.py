@@ -26,6 +26,8 @@ C_BASE = "#8C8C8C"
 GGUF = "iou_forma_gguf.csv"
 # corridas de molab que no se reportan: sin salidas guardadas no se puede calcular su IoU de forma
 OMIT = ("20261211-0525-molab-m5", "20261211-0618-molab-completo")
+# De la A100 se reporta solo it2: mismas 50 piezas de prueba y mismo evaluador que la M5 (M5-400 es su réplica)
+OMIT += ("20261210-it1", "20261210-it3", "20261210-it4", "m5-it2-n400")
 COLORS = [*pf.C_RUNS, "#882255"]
 MARKERS = "osD^vPX*h"
 
@@ -33,18 +35,23 @@ TXT = {
     "es": {
         "valid": "Código válido",
         "fail": "Falla",
-        "overlay": "Superposición\n(pose de forma)",
-        "shape_s": "de forma",
+        "overlay": "Superposición\n(alineada)",
         "gguf": "* medida con el modelo publicado (GGUF, 8 bits)",
     },
     "en": {
         "valid": "Valid code",
         "fail": "Fails",
-        "overlay": "Overlay\n(shape pose)",
-        "shape_s": "shape",
+        "overlay": "Overlay\n(aligned)",
         "gguf": "* measured with the published model (8-bit GGUF)",
     },
 }
+
+
+def name(run: dict) -> str:
+    """Equipo y muestras de entrenamiento: A100-400, M5-3500, Blackwell-93k."""
+    k, n = run["dir"].name, run["meta"].get("n_train") or 0
+    hw = "M5" if pf.is_m5(k) else "Blackwell" if pf.is_molab(k) else "A100"
+    return f"{hw}-{n // 1000}k" if n >= 10000 else f"{hw}-{n}"
 
 
 def shape_iou(run: dict, tag: str = "lora") -> np.ndarray | None:
@@ -57,10 +64,10 @@ def shape_iou(run: dict, tag: str = "lora") -> np.ndarray | None:
     return None
 
 
-def save(fig, name: str, lang: str) -> None:
+def save(fig, stem: str, lang: str) -> None:
     if lang == "es":
         pf.comma_ticks(fig)
-    out = SLIDES / f"{name}{'' if lang == 'es' else '_en'}.pdf"
+    out = SLIDES / f"{stem}{'' if lang == 'es' else '_en'}.pdf"
     fig.savefig(out, transparent=True)
     plt.close(fig)
     print(f"  {out.name}")
@@ -69,13 +76,13 @@ def save(fig, name: str, lang: str) -> None:
 def fig_val(runs: dict, lang: str) -> None:
     t = pf.TEXT[lang]
     fig, ax = plt.subplots(figsize=(3.1, 2.25), layout="constrained")
-    for i, (name, r) in enumerate(runs.items()):
+    for i, (k, r) in enumerate(runs.items()):
         _, ev = pf.history(r["log"])
         ev = ev[ev[:, 2] > 0]  # sin la evaluación del paso 0 que guarda MLX
         ax.plot(
             ev[:, 0],
             ev[:, 1],
-            ls="--" if pf.is_m5(name) else "-",
+            ls="--" if pf.is_m5(k) else "-",
             marker=MARKERS[i],
             ms=2.8,
             color=COLORS[i],
@@ -92,13 +99,11 @@ def fig_iou(runs: dict, lang: str) -> None:
     """IoU de forma media: el modelo original y LoRA en cada corrida."""
     t, s = pf.TEXT[lang], TXT[lang]
     base = shape_iou(runs[BASE_RUN], "base")
-    bars = [(f"{t['base']} ({len(base)})", base, C_BASE)]
-    for k, r in runs.items():
+    bars = [(t["base"], base, C_BASE)]
+    for r in runs.values():
         star = "*" if (r["dir"] / GGUF).exists() else ""
-        bars.append(
-            (f"{pf.short(k)}{star} ({len(r['metrics'])})", shape_iou(r), pf.C_LORA)
-        )
-    fig, ax = plt.subplots(figsize=(5.6, 2.1), layout="constrained")
+        bars.append((f"{name(r)}{star}", shape_iou(r), pf.C_LORA))
+    fig, ax = plt.subplots(figsize=(4.8, 1.85), layout="constrained")
     for x, (_, v, c) in enumerate(bars):
         m = v.mean()
         lo, hi = bootstrap_ci(v)
@@ -115,10 +120,7 @@ def fig_iou(runs: dict, lang: str) -> None:
     ax.set_xticks(
         range(len(bars)),
         [b[0] for b in bars],
-        fontsize=6.5,
-        rotation=25,
-        ha="right",
-        rotation_mode="anchor",
+        fontsize=8,
     )
     ax.set(ylim=(0, 1), ylabel=t["aligned"])
     ax.text(0.01, 0.97, s["gguf"], transform=ax.transAxes, fontsize=6, va="top")
@@ -131,7 +133,7 @@ def fig_outcome(runs: dict, lang: str) -> None:
     top = max(r["meta"].get("n_train") or 0 for r in runs.values())
     full = [k for k, r in runs.items() if r["meta"].get("n_train") == top]
     rows = [(t["base"], runs[full[-1]]["metrics"], "base")]
-    rows += [(f"LoRA {pf.short(k)}", runs[k]["metrics"], "lora") for k in full]
+    rows += [(name(runs[k]), runs[k]["metrics"], "lora") for k in full]
     fig, ax = plt.subplots(figsize=(3.5, 1.2), layout="constrained")
     for y, (_, m, tag) in enumerate(rows):
         ok = float(np.mean([x[f"ejecuta_{tag}"] == "1" for x in m]))
@@ -165,44 +167,56 @@ def fig_outcome(runs: dict, lang: str) -> None:
     save(fig, "fig5_outcome", lang)
 
 
+def crop(path: Path, pad: float = 0.1) -> np.ndarray:
+    """Quita el margen vacío del render (la vista ortográfica deja aire alrededor de la pieza)."""
+    img = plt.imread(path)
+    n = int(img.shape[0] * pad)
+    return img[n:-n, n:-n]
+
+
 def fig_renders(rdir: Path, lang: str) -> None:
-    """Referencia, pieza generada y superposición en la pose de la IoU de forma, con esa IoU debajo."""
+    """Las piezas en las que el modelo original genera un sólido: referencia, original, LoRA y superposición.
+
+    La superposición junta la referencia sólida con las dos predicciones translúcidas en la pose de su IoU de forma.
+    """
     t, s = pf.TEXT[lang], TXT[lang]
     sel = json.loads((rdir / "selected_pieces.json").read_text(encoding="utf-8"))
-    rows = (("gt", t["ref"]), ("lora", t["lora"]), ("overlay_aligned", s["overlay"]))
+    rows = (
+        ("gt", t["ref"], None),
+        ("base", t["base"], "iou_base_aligned"),
+        ("lora", t["lora"], "iou_aligned"),
+        ("overlay_all", s["overlay"], None),
+    )
     fig, axs = plt.subplots(
-        3, len(sel["pieces"]), figsize=(pf.TWO_COL, 4.5), layout="constrained"
+        len(rows), len(sel["pieces"]), figsize=(6.2, 4.9), layout="constrained"
     )
     for i, p in enumerate(sel["pieces"]):
-        for j, (k, title) in enumerate(rows):
+        for j, (k, title, key) in enumerate(rows):
             ax = axs[j, i]
             ax.set_axis_off()
-            ax.imshow(plt.imread(rdir / f"{p['uid']}_{k}.png"))
+            ax.imshow(crop(rdir / f"{p['uid']}_{k}.png"))
             if j == 0:
-                ax.set_title(f"#{p['uid']}", fontsize=8.5)
-            elif k == "overlay_aligned":
-                v = pf.dec(p["iou_aligned"], 2)
+                ax.set_title(f"#{p['uid']}", fontsize=9)
+            if key:
                 ax.text(
                     0.5,
-                    -0.02,
-                    f"IoU {s['shape_s']} = {v}"
-                    if lang == "es"
-                    else f"{s['shape_s']} IoU = {v}",
+                    0.0,
+                    f"IoU = {pf.dec(p[key], 2)}",
                     ha="center",
                     va="top",
                     transform=ax.transAxes,
-                    fontsize=9,
+                    fontsize=10,
                 )
             if i == 0:
                 ax.text(
                     -0.04,
                     0.5,
-                    title,
+                    title.replace(" ", "\n", 1),
                     rotation=90,
                     ha="right",
                     va="center",
                     transform=ax.transAxes,
-                    fontsize=8.5,
+                    fontsize=9.5,
                     multialignment="center",
                 )
     save(fig, "fig8_blender_renders", lang)

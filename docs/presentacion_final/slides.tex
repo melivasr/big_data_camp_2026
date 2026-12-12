@@ -37,7 +37,10 @@
 \setbeamercolor{block body}{bg=bdverde!7,fg=tinta}
 \setbeamercolor{standout}{bg=bdverde,fg=white}
 \setbeamerfont{frametitle}{size=\large}
-\setbeamertemplate{caption}[numbered]
+% Pies con formato IEEE: "Fig. 1. Título." debajo de la figura; "TABLA I" y título en versalitas encima de la tabla
+\renewcommand{\thetable}{\Roman{table}}
+\setbeamertemplate{caption}{\parbox{\linewidth}{\centering\rmfamily\footnotesize TABLA~\thetable\\[-0.3mm]\textsc{\insertcaption}}}
+\newcommand{\pie}[1]{\refstepcounter{figure}{\rmfamily\footnotesize Fig.~\thefigure.~~#1\par}}
 \setbeamertemplate{bibliography item}[text]
 \setbeamercolor{bibliography item}{fg=tinta}
 \setbeamerfont{bibliography item}{size=\scriptsize}
@@ -49,7 +52,7 @@
 \setbeamercolor{bibliography entry title}{fg=tinta}
 \setbeamercolor{bibliography entry location}{fg=gris}
 \setbeamercolor{bibliography entry note}{fg=gris}
-\setbeamerfont{caption}{size=\small}
+\setbeamerfont{caption}{size=\footnotesize}
 \setbeamercolor{caption name}{fg=tinta}
 
 \graphicspath{{figuras/}}
@@ -164,9 +167,9 @@
 \textbf{Qué construimos}: un modelo que lee la descripción de una pieza en texto y escribe su programa CadQuery.
 \column{0.54\textwidth}
 \centering
-\includegraphics[width=0.92\linewidth]{01_dataset.jpg}
+\includegraphics[width=0.88\linewidth]{01_dataset.jpg}
 \end{columns}
-\vspace{-2mm}
+\vspace{1mm}
 \begin{block}{Pregunta}
 ¿Qwen3-1.7B \cite{qwen3}, ajustado con muestras de Text-to-CadQuery \cite{xie2026}, genera piezas mejores que el modelo original sobre las mismas piezas?
 \end{block}
@@ -218,7 +221,7 @@
 {\small\color{bdazul}\bfseries 16 GB de memoria unificada} & {\small\color{bdazul}\bfseries 80 GB de VRAM} & {\small\color{bdazul}\bfseries 96 GB de VRAM}
 \end{tabular}
 
-\vspace{-3mm}
+\vspace{0.5mm}
 \begin{table}
 \caption{Hardware y tiempo de entrenamiento por corrida}
 \small
@@ -226,14 +229,14 @@
 \toprule
 Acelerador & Memoria & Entrenamiento & Tiempo \\
 \midrule
-A100 (vGPU) & 80 GB & 800 muestras & 7 min \\
+A100 (vGPU) & 80 GB & 400 muestras & 4 min \\
 Apple M5 & 16 GB & 3\,500 muestras & 2 h 34 min$^*$ \\
 RTX PRO 6000 Blackwell & 96 GB & \textbf{93\,064 muestras} & \textbf{2 h 44 min} \\
 \bottomrule
 \end{tabular}
 \end{table}
 \vspace{-2mm}
-{\footnotesize Con 400 muestras, la M5 iguala la IoU de forma de la A100 (0.576 vs.\ 0.580). $^*$Incluye $\sim$18 min en suspensión.}
+{\footnotesize $^*$Incluye $\sim$18 min en suspensión.}
 \end{frame}
 
 % ================================================================== 6. Método
@@ -307,7 +310,7 @@ result = part\_1};
   \node[anchor=west,font=\footnotesize,text=gris] at (3.75,-1.84) {1 = idénticas};
 \end{tikzpicture}
 
-\vspace{4mm}
+\vspace{2mm}
 \normalsize
 \[
 \mathsf{IoU}(A,B)=\frac{V(A\cap B)}{V(A)+V(B)-V(A\cap B)}
@@ -342,18 +345,18 @@ De forma & $\max\limits_{R\in O}\,\mathsf{IoU}\big(R(A-\mathbf{c}_A)+\mathbf{c}_
 % ================================================================== 8. Resultados
 \begin{frame}{Resultados de prueba}
 \begin{columns}[T]
-\column{0.40\textwidth}
+\column{0.49\textwidth}
 \centering
-\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\\
-{\scriptsize\color{gris}Pérdida de validación por corrida}\\[2mm]
-\includegraphics[width=\linewidth,height=0.23\textheight,keepaspectratio]{fig5_outcome.pdf}\\
-{\scriptsize\color{gris}Código válido o falla (93\,064 muestras)}
-\column{0.58\textwidth}
+\includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{fig5_outcome.pdf}\\[0.5mm]
+\pie{Validez del código generado.}\vspace{3mm}
+\includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\[0.5mm]
+\pie{IoU de forma en 50 piezas (IC 95\,\%).}
+\column{0.49\textwidth}
 \centering
-\includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{fig2b_iou_runs.pdf}\\
-{\scriptsize\color{gris}IoU de forma por corrida (IC 95\,\%)}\\[1mm]
-\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
-{\scriptsize\color{gris}Piezas del modelo de la Blackwell (93\,064 muestras)}
+\includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{fig1b_val_loss_runs.pdf}\\[0.5mm]
+\pie{Pérdida de validación (M5 a trazos).}\vspace{1mm}
+\includegraphics[width=\linewidth,height=0.47\textheight,keepaspectratio]{fig8_blender_renders.pdf}\\[0.5mm]
+\pie{Modelo original (rojo) y Blackwell (azul).}
 \end{columns}
 \end{frame}
 
