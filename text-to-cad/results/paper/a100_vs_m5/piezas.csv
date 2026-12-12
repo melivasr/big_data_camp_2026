@@ -1,6 +1,6 @@
-uid,iou_base,ejecuta_lora_a100,iou_lora_a100,ejecuta_lora_m5,iou_lora_m5,n_tokens_lora_m5,error_lora_m5,iou_alineada_m5
+uid,iou_base,ejecuta_lora_a100,iou_lora_a100,ejecuta_lora_m5,iou_lora_m5,n_tokens_lora_m5,error_lora_m5,iou_forma_m5
 00905684,0.0,1,1.0,1,1.0,117,,1.0
 00045423,0.0,1,0.951,1,0.986,117,,0.9861
-00719412,0.0,1,0.669,1,0.086,322,,0.7975
+00719412,0.0,1,0.669,1,0.086,322,,0.7888
 00518341,0.0,1,0.333,1,0.996,104,,0.9963
-00041100,0.067,1,0.217,1,0.119,970,,0.4143
+00041100,0.067,1,0.217,1,0.119,970,,0.4661

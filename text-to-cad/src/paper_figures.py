@@ -101,10 +101,11 @@ TEXT = {
         "no_exec": "code\nerror",
         "overlay": "Overlay",
         "lora_short": "LoRA",
-        "overlay_aligned": "Aligned overlay",
-        "raw": "Raw IoU",
-        "aligned": "Aligned IoU",
-        "null": "Aligned, null (other part)",
+        "overlay_aligned": "Overlay, shape-IoU pose",
+        "raw": "Direct IoU",
+        "centered": "Centered IoU",
+        "aligned": "Shape IoU",
+        "null": "Shape IoU, null (other part)",
         "turned": "better after a 90° turn",
         "same": "other parts",
         "cat": {
@@ -156,10 +157,11 @@ TEXT = {
         "no_exec": "error en\nel código",
         "overlay": "Superposición",
         "lora_short": "LoRA",
-        "overlay_aligned": "Superposición alineada",
-        "raw": "IoU cruda",
-        "aligned": "IoU alineada",
-        "null": "Alineada, nula (otra pieza)",
+        "overlay_aligned": "Superposición, pose de forma",
+        "raw": "IoU directa",
+        "centered": "IoU centrada",
+        "aligned": "IoU de forma",
+        "null": "De forma, nula (otra pieza)",
         "turned": "mejora al girar 90°",
         "same": "resto de piezas",
         "cat": {
@@ -252,6 +254,21 @@ def save(fig, name: str) -> None:
     fig.savefig(DEST / "hires" / f"{name}.png", dpi=300 * TWO_COL / fig.get_figwidth())
     plt.close(fig)
     print(f"  {name}.pdf / .png")
+
+
+def save_panel(fig, ax, name: str, pad: float = 0.04) -> None:
+    """Guarda un panel suelto (recorte vectorial de la figura) en results/paper/slides/<idioma>/, para diapositivas."""
+    if LANG == "es":
+        comma_ticks(fig)
+    fig.canvas.draw()
+    bb = ax.get_tightbbox(fig.canvas.get_renderer()).transformed(
+        fig.dpi_scale_trans.inverted()
+    )
+    d = OUT / "slides" / LANG
+    d.mkdir(parents=True, exist_ok=True)
+    for ext in ("pdf", "png"):
+        fig.savefig(d / f"{name}.{ext}", bbox_inches=bb.padded(pad), dpi=300)
+    print(f"  slides/{LANG}/{name}.pdf / .png")
 
 
 def panel(ax, letter: str) -> None:
@@ -496,6 +513,7 @@ def fig_training(runs: dict, main: str, t: dict) -> None:
     ax2.ticklabel_format(axis="y", style="sci", scilimits=(0, 0))
     ax2.set_ylim(0, None)
     panel(ax, "c")
+    save_panel(fig, axs[1], "fig1b_val_loss_runs")
     save(fig, "fig1_training")
 
 
@@ -543,6 +561,7 @@ def fig_runs(runs: dict, t: dict) -> None:
         )
         panel(ax, "ab"[k])
     fig.legend(*axs[0].get_legend_handles_labels(), loc="outside upper center", ncols=2)
+    save_panel(fig, axs[1], "fig2b_iou_runs")
     save(fig, "fig2_runs_summary")
 
 
@@ -606,7 +625,7 @@ def load_aligned(run: dict) -> list[dict] | None:
 
 
 def fig_aligned(runs: dict, main: str, t: dict) -> None:
-    """IoU cruda contra IoU alineada (align_iou.py): por pieza en la corrida principal y por corrida."""
+    """IoU directa, centrada y de forma (align_iou.py, como en la presentación): por pieza y por corrida."""
     rows = load_aligned(runs[main])
     if rows is None:
         return
@@ -618,11 +637,10 @@ def fig_aligned(runs: dict, main: str, t: dict) -> None:
         1, 2, figsize=(TWO_COL, 2.6), layout="constrained", width_ratios=(1, 1.35)
     )
     ax = axs[0]
-    raw, ali = v(rows, "iou_cruda", "lora"), v(rows, "iou_alineada", "lora")
-    rot = v(rows, "iou_rot24", "lora")
-    turned = np.array([x["giro_90"] == "1" for x in rows if x["modelo"] == "lora"]) & (
-        rot - raw > 0.1
-    )
+    raw, ali = v(rows, "iou_cruda", "lora"), v(rows, "iou_forma", "lora")
+    turned = np.array(
+        [x["giro_forma"] == "1" for x in rows if x["modelo"] == "lora"]
+    ) & (ali - raw > 0.1)
     for mask, c, lab in ((turned, C_BASE, t["turned"]), (~turned, C_LORA, t["same"])):
         ax.scatter(
             raw[mask],
@@ -652,12 +670,13 @@ def fig_aligned(runs: dict, main: str, t: dict) -> None:
         if (r_a := load_aligned(r)) is not None
     ]
     x = np.arange(len(groups))
-    w = 0.27
+    w = 0.2
     for j, (key, c, lab) in enumerate(
         (
             ("iou_cruda", C_REF, t["raw"]),
-            ("iou_alineada", C_LORA, t["aligned"]),
-            ("iou_alineada_nula", "#BDBDBD", t["null"]),
+            ("iou_centrada", "#90A4AE", t["centered"]),
+            ("iou_forma", C_LORA, t["aligned"]),
+            ("iou_forma_nula", "#D6D6D6", t["null"]),
         )
     ):
         means, lo, hi = [], [], []
@@ -667,7 +686,7 @@ def fig_aligned(runs: dict, main: str, t: dict) -> None:
             means.append(vv.mean())
             lo.append(vv.mean() - a)
             hi.append(b - vv.mean())
-        pos = x + (j - 1) * w
+        pos = x + (j - 1.5) * w
         ax.bar(
             pos,
             means,
@@ -680,7 +699,7 @@ def fig_aligned(runs: dict, main: str, t: dict) -> None:
         )
         for p_, m_, h_ in zip(pos, means, hi):
             ax.text(
-                p_, m_ + h_ + 0.015, dec(m_, 2), ha="center", va="bottom", fontsize=5.5
+                p_, m_ + h_ + 0.015, dec(m_, 2), ha="center", va="bottom", fontsize=5
             )
     ax.set_xticks(x, [g[0] for g in groups], fontsize=6.5)
     ax.set(ylim=(0, 1.0), ylabel=t["iou"])
@@ -747,6 +766,12 @@ def fig_errors(runs: dict, main: str, t: dict) -> None:
         handlelength=1,
         columnspacing=1,
     )
+    if LANG == "es":
+        comma_ticks(fig)
+    d = OUT / "slides" / LANG
+    d.mkdir(parents=True, exist_ok=True)
+    for ext in ("pdf", "png"):  # la figura entera, para la diapositiva de resultados
+        fig.savefig(d / f"fig5_outcome.{ext}", dpi=300)
     save(fig, "fig4_error_taxonomy")
 
 
@@ -886,7 +911,7 @@ def select_pieces(
 ) -> list[dict]:
     r = runs[main]
     ali = {
-        x["uid"]: float(x["iou_alineada"] or 0)
+        x["uid"]: float(x["iou_forma"] or 0)
         for x in (load_aligned(r) or [])
         if x["modelo"] == "lora"
     }
@@ -1137,7 +1162,7 @@ def fig_a100_vs_m5(t: dict) -> None:
         (a, "overlay", f"{t['overlay']}\nA100", None),
         (m, "lora", f"{t['lora_short']}\nMac M5 (M5-3500)", "iou_lora_m5"),
         (m, "overlay", f"{t['overlay']}\nMac M5", None),
-        (m, "overlay_aligned", f"{t['overlay_aligned']}\nMac M5", "iou_alineada_m5"),
+        (m, "overlay_aligned", f"{t['overlay_aligned']}\nMac M5", "iou_forma_m5"),
     )
     fig, axs = plt.subplots(
         len(rows), len(sel), figsize=(TWO_COL, 8.6), layout="constrained"
