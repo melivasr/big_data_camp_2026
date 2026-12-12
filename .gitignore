@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data, weights, indexes and cluster output (see CONTRIBUTING.md)
+data/*
+!data/sample/
+nltk_data/
+*.edgelist
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+slurm-*.out
+
+# Secrets and local tooling
+.env
+.claude/
+
+# text-to-cad: datos, STL, adaptadores y checkpoints (se generan en la A100)
+text-to-cad/data/
+text-to-cad/outputs/
+text-to-cad/results/runs/*/*.jsonl
+text-to-cad/results/paper/*/hires/
+text-to-cad-M5/demo_salidas/

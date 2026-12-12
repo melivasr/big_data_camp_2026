@@ -1,0 +1,634 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{array,longtable}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{url}
+\renewcommand{\refname}{Referencias}
+\renewcommand{\figurename}{Figura}
+
+\newcommand{\vect}[1]{\underline{#1}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{LoRA (Low-Rank Adaptation) en notación de álgebra lineal\\[2pt]
+\large Caso específico: Qwen3-0.6B con $r = 16$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Fuentes.} LoRA sigue a Hu et al.~\cite{hu2022lora}; la arquitectura de Qwen3 sigue a su informe técnico y su ficha de modelo~\cite{qwen3report,qwen3card}. Las referencias completas están al final.
+
+\noindent\textbf{Notación.} Los vectores columna se escriben subrayados ($\vect{x}$) y las matrices en mayúscula ($W$).
+
+\section*{Índice de variables}
+La última columna indica la sección donde aparece por primera vez. Los valores numéricos son
+los de Qwen3-0.6B con la configuración del taller.
+
+\begin{longtable}{@{}l >{\raggedright\arraybackslash}p{72mm} >{\raggedright\arraybackslash}p{40mm} c@{}}
+\toprule
+Símbolo & Significado & Dimensión o valor & Sec. \\
+\midrule
+\endfirsthead
+\toprule
+Símbolo & Significado & Dimensión o valor & Sec. \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{4}{@{}l}{\textit{Capa lineal y LoRA}} \\[2pt]
+$\vect{x}$ & Entrada de una capa lineal & $\R^{k}$ & 1 \\
+$\vect{h}$ & Salida de una capa lineal & $\R^{d}$ & 1 \\
+$k$ & Dimensión de entrada de la capa (columnas de $W_0$) & 1024, 2048 o 3072 & 1 \\
+$d$ & Dimensión de salida de la capa (filas de $W_0$) & 1024, 2048 o 3072 & 1 \\
+$W_0$ & Pesos preentrenados de la capa, congelados & $\R^{d \times k}$ & 1 \\
+$\Delta W$ & Corrección de rango bajo que aprende LoRA, $\Delta W = BA$ & $\R^{d \times k}$, rango $\le r$ & 2 \\
+$A$ & Matriz LoRA de bajada (proyecta a $r$ dimensiones) & $\R^{r \times k}$ & 2 \\
+$B$ & Matriz LoRA de subida (vuelve a $d$ dimensiones) & $\R^{d \times r}$ & 2 \\
+$r$ & Rango de LoRA & 16 & 2 \\
+$\alpha$ & Hiperparámetro de escala de LoRA & 32 & 3 \\
+$\alpha/r$ & Factor que multiplica a $BA$ & 2 & 3 \\
+$\vect{z}$ & Vector intermedio $A\vect{x}$ & $\R^{r}$ & 3 \\
+$p$ & Probabilidad de \emph{dropout} en la rama $BA$ & 0.05 & 3 \\
+$\sigma^2$ & Varianza de la inicialización de $A$ & --- & 4 \\
+$\mathcal{N}(0, \sigma^2)$ & Distribución normal usada para inicializar $A$ & --- & 4 \\
+$\mathcal{L}$ & Función de pérdida (entropía cruzada sobre la respuesta) & escalar & 5 \\
+$\eta$ & Tasa de aprendizaje & escalar & 5 \\
+$W$ & Pesos fusionados para inferencia, $W_0 + \tfrac{\alpha}{r} BA$ & $\R^{d \times k}$ & 7 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Arquitectura de Qwen3-0.6B}} \\[2pt]
+$V$ & Tamaño del vocabulario & 151\,936 & 8.1 \\
+$d_{\text{model}}$ & Dimensión oculta (vector de cada token) & 1024 & 8.1 \\
+$L$ & Número de bloques decodificadores (no confundir con $\mathcal{L}$) & 28 & 8.1 \\
+$d_h$ & Dimensión de cada cabeza de atención & 128 & 8.1 \\
+$d_{\text{ff}}$ & Dimensión intermedia del MLP & 3072 & 8.1 \\
+$E$ & Matriz de embedding, compartida con la cabeza de salida & $\R^{V \times 1024}$ & 8.1 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Flujo de inferencia}} \\[2pt]
+$t_s$ & Id del token en la posición $s$ & $\{1, \dots, V\}$ & 8.2 \\
+$n$ & Longitud del prefijo (tokens ya conocidos) & $\le 32\,768$ & 8.2 \\
+$s, t$ & Índices de posición en la secuencia & $1, \dots, n$ & 8.2 \\
+$l$ & Índice de bloque & $1, \dots, 28$ & 8.2 \\
+$j$ & Índice de un token del vocabulario & $1, \dots, V$ & 8.2 \\
+$\vect{e}_t$ & Vector canónico (\emph{one-hot}) del token $t$ & $\R^{V}$ & 8.2 \\
+$\vect{x}^{(l)}_s$ & Vector del token $s$ a la salida del bloque $l$ ($l = 0$: embedding) & $\R^{1024}$ & 8.2 \\
+$\vect{h}_n$ & Último vector ya normalizado, $\operatorname{RMSNorm}(\vect{x}^{(28)}_n)$ & $\R^{1024}$ & 8.2 \\
+$\vect{\ell}$ & Logits: un puntaje por token del vocabulario & $\R^{V}$ & 8.2 \\
+$T$ & Temperatura de muestreo & escalar $> 0$ & 8.2 \\
+$p(t_{n+1} = j \mid t_{1:n})$ & Probabilidad de que el siguiente token sea $j$ & $[0, 1]$ & 8.2 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Bloque decodificador}} \\[2pt]
+$\vect{x}$, $\vect{y}$ & Entrada y salida de un bloque & $\R^{1024}$ & 8.3 \\
+$\vect{u}$ & Vector tras la subcapa de atención y su residual & $\R^{1024}$ & 8.3 \\
+$\tilde{\vect{x}}$ & Entrada normalizada de una subcapa, $\operatorname{RMSNorm}(\vect{x})$ & $\R^{1024}$ & 8.4 \\
+$\vect{g}$ & Ganancia aprendida de una RMSNorm & $\R^{1024}$ & 8.3 \\
+$\varepsilon$ & Constante pequeña que evita dividir entre cero en RMSNorm & escalar & 8.3 \\
+$\odot$ & Producto componente a componente & --- & 8.3 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{Atención (GQA)}} \\[2pt]
+$W_Q$ & Pesos de \texttt{q\_proj} & $\R^{2048 \times 1024}$ & 8.4 \\
+$W_K$ & Pesos de \texttt{k\_proj} & $\R^{1024 \times 1024}$ & 8.4 \\
+$W_V$ & Pesos de \texttt{v\_proj} & $\R^{1024 \times 1024}$ & 8.4 \\
+$W_O$ & Pesos de \texttt{o\_proj} & $\R^{1024 \times 2048}$ & 8.4 \\
+$\vect{q}_t$ & \emph{Query} del token $t$ (16 cabezas) & $\R^{2048}$ & 8.4 \\
+$\vect{k}_t$ & \emph{Key} del token $t$ (8 cabezas) & $\R^{1024}$ & 8.4 \\
+$\vect{v}_t$ & \emph{Value} del token $t$ (8 cabezas) & $\R^{1024}$ & 8.4 \\
+$i$ & Índice de cabeza de \emph{query} & $1, \dots, 16$ & 8.4 \\
+$g(i)$ & Cabeza de \emph{key-value} que usa la cabeza $i$, $\lceil i/2 \rceil$ (no confundir con $\vect{g}$) & $1, \dots, 8$ & 8.4 \\
+$\hat{\vect{q}}_{t,i}$, $\hat{\vect{k}}_{s,g}$ & Cabezas de \emph{query} y \emph{key} tras RMSNorm (QK-Norm) & $\R^{128}$ & 8.4 \\
+$R_t$ & Rotación RoPE de la posición $t$ & $\R^{128 \times 128}$, ortogonal & 8.4 \\
+$a^{(i)}_{ts}$ & Peso de atención del token $t$ sobre el token $s$ en la cabeza $i$ & $[0, 1]$, suma 1 en $s$ & 8.4 \\
+$\vect{o}_{t,i}$ & Salida de la cabeza $i$ para el token $t$ & $\R^{128}$ & 8.4 \\[4pt]
+\multicolumn{4}{@{}l}{\textit{MLP (SwiGLU)}} \\[2pt]
+$W_{\text{gate}}$ & Pesos de \texttt{gate\_proj} & $\R^{3072 \times 1024}$ & 8.5 \\
+$W_{\text{up}}$ & Pesos de \texttt{up\_proj} & $\R^{3072 \times 1024}$ & 8.5 \\
+$W_{\text{down}}$ & Pesos de \texttt{down\_proj} & $\R^{1024 \times 3072}$ & 8.5 \\
+$\operatorname{SiLU}(z)$ & Activación $z/(1 + e^{-z})$, componente a componente & --- & 8.5 \\
+\end{longtable}
+
+\section*{1. Capa lineal original}
+Sea $\vect{x} \in \R^{k}$ la entrada y $\vect{h} \in \R^{d}$ la salida. La capa preentrenada es
+\[
+\vect{h} = W_0 \, \vect{x}, \qquad W_0 \in \R^{d \times k}.
+\]
+En Qwen3-0.6B, cada bloque del transformador tiene siete capas lineales de este tipo, cuatro en la atención y tres en el MLP (secciones~8 y~9).
+
+\section*{2. Actualización de rango bajo}
+LoRA~\cite{hu2022lora} congela $W_0$ y aprende solo una corrección $\Delta W$ factorizada como
+\[
+\Delta W = B A, \qquad B \in \R^{d \times r}, \quad A \in \R^{r \times k}, \quad r \ll \min(d, k),
+\]
+de modo que $\operatorname{rango}(\Delta W) \le r$. Las dimensiones $d$ y $k$ las fija la
+arquitectura del modelo; el único valor que se elige es $r$. La hipótesis de fondo es que el ajuste
+fino de un modelo preentrenado tiene una dimensión intrínseca baja~\cite{aghajanyan2021intrinsic}, así
+que basta una corrección de rango pequeño.
+
+\section*{3. Paso hacia adelante}
+\[
+\boxed{\;\vect{h} = W_0 \, \vect{x} + \frac{\alpha}{r} \, B A \, \vect{x}\;}
+\]
+donde $\alpha$ es un hiperparámetro de escala. En la práctica se calcula como
+$\vect{z} = A\vect{x} \in \R^{r}$ y luego $B\vect{z} \in \R^{d}$, sin formar nunca la matriz $BA$ de $d \times k$.
+Con los valores del taller, $r = 16$ y $\alpha = 32$, el factor de escala es $\alpha/r = 2$.
+Durante el entrenamiento se aplica además \emph{dropout} ($p = 0.05$) a $\vect{x}$ en la rama $BA$,
+como en la implementación de \texttt{peft}~\cite{peft}. Los valores $r$, $\alpha$ y $p$ son los de la guía del taller~\cite{powell2026sprint}.
+
+\section*{4. Inicialización}
+\[
+A_{ij} \sim \mathcal{N}(0, \sigma^2), \qquad B = 0
+\quad\Longrightarrow\quad BA = 0
+\quad\Longrightarrow\quad \vect{h} = W_0\,\vect{x} \text{ al inicio.}
+\]
+Así el modelo arranca idéntico al original~\cite{hu2022lora}.
+
+\section*{5. Entrenamiento}
+Con una función de pérdida $\mathcal{L}$, solo se actualizan $A$ y $B$:
+\[
+A \leftarrow A - \eta \, \frac{\partial \mathcal{L}}{\partial A}, \qquad
+B \leftarrow B - \eta \, \frac{\partial \mathcal{L}}{\partial B}, \qquad
+\frac{\partial \mathcal{L}}{\partial W_0} \text{ no se usa (}W_0\text{ congelada).}
+\]
+En el ajuste de un modelo de chat, $\mathcal{L}$ es la entropía cruzada calculada solo sobre los
+tokens de la respuesta del asistente (\emph{loss masking}); los tokens del \emph{system} y del
+usuario no aportan al gradiente~\cite{powell2026sprint}.
+
+\section*{6. Número de parámetros}
+Por cada capa lineal:
+\[
+\underbrace{d\,k}_{\text{ajuste completo}} \quad \text{vs.} \quad \underbrace{r\,(d + k)}_{\text{LoRA}}
+\]
+La cantidad de LoRA crece de forma \emph{lineal} con $d + k$, no cuadrática. Por eso no equivale
+a una sola matriz cuadrada: el total se reparte en muchos pares $(B, A)$ pequeños, uno por cada
+capa lineal adaptada y por cada bloque.
+
+\section*{7. Fusión para inferencia}
+Al terminar se puede sumar la corrección a los pesos:
+\[
+W = W_0 + \frac{\alpha}{r} \, B A, \qquad \vect{h} = W \vect{x},
+\]
+con lo que no hay costo extra al usar el modelo~\cite{hu2022lora}. Es lo que hace \texttt{merge\_and\_unload()}
+en \texttt{peft}~\cite{peft} antes de convertir el modelo a GGUF.
+
+\section*{8. Cómo opera Qwen3-0.6B (modelo original)}
+
+\subsection*{8.1 Arquitectura}
+Qwen3-0.6B es el modelo denso más pequeño de la familia Qwen3~\cite{qwen3report}; los valores de la
+tabla vienen de su informe técnico y de su ficha de modelo~\cite{qwen3card}. Es un transformador~\cite{vaswani2017attention}
+con las mejoras que hoy son estándar en los modelos abiertos, cada una con su referencia.
+\begin{center}
+\begin{tabular}{l p{95mm}}
+\toprule
+Tipo & Transformador solo-decodificador (causal)~\cite{vaswani2017attention} \\
+Vocabulario & $V = 151\,936$ tokens (BPE~\cite{sennrich2016bpe}) \\
+Dimensión oculta & $d_{\text{model}} = 1024$ \\
+Bloques (capas) & $L = 28$ \\
+Cabezas de \emph{query} / de \emph{key-value} & $16$ / $8$ (atención agrupada, GQA~\cite{ainslie2023gqa}) \\
+Dimensión por cabeza & $d_h = 128$ \\
+Dimensión intermedia del MLP & $d_{\text{ff}} = 3072$ (SwiGLU~\cite{shazeer2020glu}) \\
+Normalización & RMSNorm~\cite{zhang2019rmsnorm} antes de cada subcapa, y sobre $\vect{q}$, $\vect{k}$ (QK-Norm~\cite{henry2020qknorm}) \\
+Posición & RoPE~\cite{su2024roformer} (rotaciones sobre $\vect{q}$ y $\vect{k}$) \\
+Contexto & $32\,768$ tokens \\
+Embedding & $E \in \R^{V \times 1024}$, compartido con la cabeza de salida~\cite{press2017tying} \\
+Parámetros & $\approx 0.6 \times 10^9$ en total: $\approx 0.16 \times 10^9$ en $E$ y $\approx 0.44 \times 10^9$ en los bloques \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{8.2 Del texto al siguiente token}
+El modelo solo sabe hacer una cosa: dado un prefijo de tokens $t_1, \dots, t_n$, dar la
+distribución de probabilidad del token $t_{n+1}$. Cada token entra como la fila
+correspondiente de $E$:
+\[
+\vect{x}^{(0)}_s = E^\top \vect{e}_{t_s} \in \R^{1024}, \qquad
+\vect{x}^{(l)}_s = \operatorname{Bloque}_l\!\big(\vect{x}^{(l-1)}_1, \dots, \vect{x}^{(l-1)}_s\big), \quad l = 1, \dots, 28,
+\]
+donde $\vect{e}_{t}$ es el vector canónico de $\R^V$. Al final solo se usa el último vector:
+\[
+\vect{\ell} = E \, \operatorname{RMSNorm}\!\big(\vect{x}^{(28)}_n\big) \in \R^{V}, \qquad
+p(t_{n+1} = j \mid t_{1:n}) = \operatorname{softmax}(\vect{\ell}/T)_j .
+\]
+La figura~\ref{fig:flujo} resume el recorrido; $T$ es la temperatura de muestreo.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, node distance=5mm,
+  box/.style={draw, rounded corners, minimum width=62mm, minimum height=8mm, align=center, font=\small},
+  dat/.style={font=\small, align=center}]
+\node[dat] (txt) {texto: ``¿Qué es LoRA?''};
+\node[box, below=of txt] (tok) {Tokenizador BPE ($V = 151\,936$)};
+\node[dat, below=of tok] (ids) {ids $t_1, \dots, t_n$};
+\node[box, below=of ids] (emb) {Embedding: $\vect{x}^{(0)}_s$ = fila $t_s$ de $E$ \;($\R^{1024}$)};
+\node[box, below=of emb, fill=gray!12, minimum height=11mm] (blk) {Bloque decodificador $l$ \quad ($l = 1, \dots, 28$)\\ atención causal + MLP (fig.~\ref{fig:bloque})};
+\node[box, below=of blk] (norm) {RMSNorm final (solo $\vect{x}^{(28)}_n$)};
+\node[box, below=of norm] (head) {Cabeza de salida: $\vect{\ell} = E\,\vect{h}_n \in \R^{V}$ \;(pesos atados)};
+\node[box, below=of head] (smp) {$p = \operatorname{softmax}(\vect{\ell}/T)$ \;$\to$\; muestrear $t_{n+1}$};
+\foreach \a/\b in {txt/tok, tok/ids, ids/emb, emb/blk, blk/norm, norm/head, head/smp}
+  \draw[->] (\a) -- (\b);
+\draw[->] ([yshift=-3mm]blk.west) -- ++(-7mm,0) |- node[pos=0.25, left, font=\footnotesize]{$\times 28$} ([yshift=3mm]blk.west);
+\draw[->, dashed] (smp.east) -- ++(10mm,0) |- node[pos=0.25, right, font=\footnotesize, align=left]{se agrega\\ $t_{n+1}$ al\\ prefijo y\\ se repite} (ids.east);
+\end{tikzpicture}
+\caption{Inferencia de Qwen3-0.6B: un paso de generación produce un solo token. La generación es
+autorregresiva: cada token nuevo se agrega al prefijo.}
+\label{fig:flujo}
+\end{figure}
+
+\subsection*{8.3 Un bloque decodificador}
+Cada uno de los 28 bloques tiene la misma forma (pre-norma~\cite{xiong2020prenorm} con conexiones
+residuales~\cite{he2016resnet}) y pesos
+propios:
+\[
+\vect{u} = \vect{x} + \operatorname{Atn}\!\big(\operatorname{RMSNorm}(\vect{x})\big), \qquad
+\vect{y} = \vect{u} + \operatorname{MLP}\!\big(\operatorname{RMSNorm}(\vect{u})\big),
+\]
+\[
+\operatorname{RMSNorm}(\vect{x}) = \frac{\vect{x}}{\sqrt{\tfrac{1}{1024}\sum_i x_i^2 + \varepsilon}} \odot \vect{g},
+\qquad \vect{g} \in \R^{1024} \text{ aprendido}~\text{\cite{zhang2019rmsnorm}.}
+\]
+Las residuales hacen que cada subcapa solo \emph{sume} una corrección al vector del token; esto
+es lo que LoRA aprovecha más adelante.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, node distance=5mm,
+  box/.style={draw, rounded corners, minimum width=50mm, minimum height=8mm, align=center, font=\small},
+  sum/.style={draw, circle, inner sep=1pt, font=\small}]
+\node (in) {$\vect{x} \in \R^{1024}$};
+\node[box, below=7mm of in] (n1) {RMSNorm};
+\node[box, below=of n1, fill=blue!12, minimum height=12mm] (att) {Atención GQA causal (fig.~\ref{fig:atencion})\\ \texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}};
+\node[sum, below=of att] (s1) {$+$};
+\node[box, below=7mm of s1] (n2) {RMSNorm};
+\node[box, below=of n2, fill=blue!12, minimum height=12mm] (mlp) {MLP SwiGLU (fig.~\ref{fig:mlp})\\ \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj}};
+\node[sum, below=of mlp] (s2) {$+$};
+\node[below=of s2] (out) {$\vect{y} \in \R^{1024}$};
+\draw[->] (in) -- (n1); \draw[->] (n1) -- (att); \draw[->] (att) -- (s1);
+\draw[->] (s1) -- node[right, font=\footnotesize]{$\vect{u}$} (n2);
+\draw[->] (n2) -- (mlp); \draw[->] (mlp) -- (s2); \draw[->] (s2) -- (out);
+\coordinate (r1) at ($(in.south)!0.5!(n1.north)$);
+\coordinate (r2) at ($(s1.south)!0.5!(n2.north)$);
+\draw[->] (r1) -- ++(-34mm,0) |- node[pos=0.25, left, font=\footnotesize]{residual} (s1.west);
+\draw[->] (r2) -- ++(-34mm,0) |- node[pos=0.25, left, font=\footnotesize]{residual} (s2.west);
+\end{tikzpicture}
+\caption{Un bloque decodificador de Qwen3. En azul, las subcapas que contienen las siete capas
+lineales del bloque; son las matrices $W_0$ donde se inserta LoRA.}
+\label{fig:bloque}
+\end{figure}
+
+\subsection*{8.4 Atención agrupada (GQA) con QK-Norm y RoPE}
+Para el token en la posición $t$, con $\tilde{\vect{x}}_t = \operatorname{RMSNorm}(\vect{x}_t)$:
+\[
+\vect{q}_t = W_Q \tilde{\vect{x}}_t \in \R^{2048} = 16 \times 128, \qquad
+\vect{k}_t = W_K \tilde{\vect{x}}_t \in \R^{1024} = 8 \times 128, \qquad
+\vect{v}_t = W_V \tilde{\vect{x}}_t \in \R^{1024} = 8 \times 128.
+\]
+Cada vector se parte en cabezas de 128. A las cabezas de $\vect{q}$ y $\vect{k}$ se les aplica
+RMSNorm (QK-Norm~\cite{henry2020qknorm}) y luego la rotación RoPE $R_t$~\cite{su2024roformer}, que depende de la posición. La cabeza $i$ de
+\emph{query} ($i = 1, \dots, 16$) comparte la cabeza $g(i) = \lceil i/2 \rceil$ de
+\emph{key-value} con otra cabeza (GQA~\cite{ainslie2023gqa}). El resto es la atención de producto
+escalado de Vaswani et al.~\cite{vaswani2017attention}:
+\[
+\vect{o}_{t,i} = \sum_{s \le t} a_{ts}^{(i)} \, \vect{v}_{s,g(i)}, \qquad
+a_{ts}^{(i)} = \operatorname{softmax}_{s \le t}\!\left(
+\frac{(R_t \hat{\vect{q}}_{t,i})^\top (R_s \hat{\vect{k}}_{s,g(i)})}{\sqrt{128}} \right),
+\]
+y la salida es $W_O \,[\vect{o}_{t,1}; \dots; \vect{o}_{t,16}] \in \R^{1024}$. La restricción
+$s \le t$ es la máscara causal: un token nunca ve los posteriores.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+  lin/.style={draw, rounded corners, fill=blue!12, minimum width=36mm, minimum height=10mm, align=center, font=\small},
+  box/.style={draw, rounded corners, minimum width=36mm, minimum height=8mm, align=center, font=\small},
+  dat/.style={font=\small, align=center}]
+\node[dat] (x) at (0,0) {$\tilde{\vect{x}}_t \in \R^{1024}$};
+\node[lin] (q) at (-45mm,-14mm) {\texttt{q\_proj}\\ $W_Q \in \R^{2048 \times 1024}$};
+\node[lin] (k) at (0,-14mm) {\texttt{k\_proj}\\ $W_K \in \R^{1024 \times 1024}$};
+\node[lin] (v) at (45mm,-14mm) {\texttt{v\_proj}\\ $W_V \in \R^{1024 \times 1024}$};
+\node[dat] (Q) at (-45mm,-28mm) {16 cabezas $\times$ 128};
+\node[dat] (K) at (0,-28mm) {8 cabezas $\times$ 128};
+\node[dat] (V) at (45mm,-28mm) {8 cabezas $\times$ 128};
+\node[box] (nq) at (-45mm,-40mm) {RMSNorm + RoPE};
+\node[box] (nk) at (0,-40mm) {RMSNorm + RoPE};
+\node[box, minimum width=130mm, minimum height=12mm] (att) at (0,-57mm)
+  {Atención causal por cabeza: $\operatorname{softmax}\!\big(\vect{q}\cdot\vect{k}/\sqrt{128}\big)$ sobre $s \le t$, ponderando $\vect{v}$\\
+   las cabezas de \emph{query} $2j-1$ y $2j$ usan la cabeza $j$ de \emph{key-value} \;($16 \to 8$)};
+\node[dat] (cat) at (0,-72mm) {concatenar 16 cabezas $\to \R^{2048}$};
+\node[lin] (o) at (0,-85mm) {\texttt{o\_proj}\\ $W_O \in \R^{1024 \times 2048}$};
+\node[dat] (out) at (0,-98mm) {$\R^{1024}$ \;(a la residual)};
+\draw[->] (x.south) -- (q.north); \draw[->] (x.south) -- (k.north); \draw[->] (x.south) -- (v.north);
+\draw[->] (q) -- (Q); \draw[->] (k) -- (K); \draw[->] (v) -- (V);
+\draw[->] (Q) -- (nq); \draw[->] (K) -- (nk);
+\draw[->] (nq.south) -- (nq.south |- att.north);
+\draw[->] (nk.south) -- (nk.south |- att.north);
+\draw[->] (V.south) -- (V.south |- att.north);
+\draw[->] (att) -- (cat); \draw[->] (cat) -- (o); \draw[->] (o) -- (out);
+\end{tikzpicture}
+\caption{Atención de un bloque de Qwen3-0.6B. Hay 16 cabezas de \emph{query} y solo 8 de
+\emph{key-value}: así la caché de $\vect{k}$ y $\vect{v}$ ocupa la mitad.}
+\label{fig:atencion}
+\end{figure}
+
+\subsection*{8.5 MLP SwiGLU}
+\[
+\operatorname{MLP}(\tilde{\vect{x}}) = W_{\text{down}} \Big( \operatorname{SiLU}(W_{\text{gate}} \tilde{\vect{x}}) \odot W_{\text{up}} \tilde{\vect{x}} \Big),
+\qquad \operatorname{SiLU}(z) = \frac{z}{1 + e^{-z}},
+\]
+con $W_{\text{gate}}, W_{\text{up}} \in \R^{3072 \times 1024}$ y $W_{\text{down}} \in \R^{1024 \times 3072}$.
+Es la variante SwiGLU de Shazeer~\cite{shazeer2020glu}, con la activación SiLU~\cite{elfwing2018silu}.
+La rama \emph{gate} decide, componente a componente, cuánto de la rama \emph{up} pasa. El MLP
+actúa sobre cada token por separado; la atención es la única parte que mezcla tokens.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+  lin/.style={draw, rounded corners, fill=blue!12, minimum width=26mm, minimum height=10mm, align=center, font=\small},
+  box/.style={draw, rounded corners, minimum width=14mm, minimum height=8mm, align=center, font=\small},
+  sum/.style={draw, circle, inner sep=1pt, font=\small}]
+\node (x) at (0,0) {$\tilde{\vect{x}} \in \R^{1024}$};
+\node[lin] (g) at (32mm,9mm) {\texttt{gate\_proj}\\ $3072 \times 1024$};
+\node[lin] (u) at (32mm,-9mm) {\texttt{up\_proj}\\ $3072 \times 1024$};
+\node[box] (s) at (60mm,9mm) {SiLU};
+\node[sum] (m) at (80mm,0) {$\odot$};
+\node[lin] (d) at (110mm,0) {\texttt{down\_proj}\\ $1024 \times 3072$};
+\node (out) at (142mm,0) {$\R^{1024}$};
+\draw[->] (x.east) -- ++(3mm,0) |- (g.west);
+\draw[->] (x.east) -- ++(3mm,0) |- (u.west);
+\draw[->] (g) -- (s);
+\draw[->] (s.east) -| (m.north);
+\draw[->] (u.east) -| (m.south);
+\draw[->] (m) -- node[above, font=\footnotesize]{$\R^{3072}$} (d);
+\draw[->] (d) -- (out);
+\end{tikzpicture}
+\caption{MLP SwiGLU de un bloque: sube de 1024 a 3072 dimensiones y vuelve a 1024.}
+\label{fig:mlp}
+\end{figure}
+
+\subsection*{8.6 Generación: prefill y decodificación}
+\begin{itemize}
+\item \textbf{Prefill.} El prompt completo (system + usuario, con la plantilla de chat de Qwen3)
+  pasa de una vez por los 28 bloques; todos sus tokens se procesan en paralelo.
+\item \textbf{Decodificación.} Luego se genera un token por paso. Para no recalcular el prefijo,
+  cada bloque guarda $\vect{k}$ y $\vect{v}$ de los tokens anteriores (caché KV~\cite{pope2023inference}). Por token se
+  guardan $2 \cdot 8 \cdot 128 \cdot 28 = 57\,344$ valores, unos 112\,KB en \texttt{bfloat16}.
+\item \textbf{Fin.} Se para al muestrear el token de fin de turno o al llegar al límite de tokens.
+  Con \texttt{enable\_thinking=True}, Qwen3 escribe primero un bloque~\cite{qwen3report}
+  \texttt{<think>\dots</think>}; en el taller se entrena y se sirve con
+  \texttt{enable\_thinking=False}.
+\end{itemize}
+
+\section*{9. LoRA sobre Qwen3-0.6B}
+LoRA no cambia nada de lo anterior: cada una de las siete capas lineales de cada bloque
+(en azul en las figuras~\ref{fig:bloque}--\ref{fig:mlp}) recibe una rama paralela $BA$
+(figura~\ref{fig:lora}). En el taller se usa $r = 16$ y $\alpha = 32$~\cite{powell2026sprint}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+  frozen/.style={draw, rounded corners, fill=blue!12, minimum width=44mm, minimum height=10mm, align=center, font=\small},
+  lora/.style={draw, rounded corners, fill=orange!25, minimum width=22mm, minimum height=10mm, align=center, font=\small},
+  sum/.style={draw, circle, inner sep=1pt, font=\small}]
+\node (x) at (0,0) {$\vect{x} \in \R^{k}$};
+\node[frozen] (w) at (52mm,11mm) {$W_0 \in \R^{d \times k}$ (congelada)};
+\node[lora] (a) at (30mm,-11mm) {$A$\\ $16 \times k$};
+\node[lora] (b) at (60mm,-11mm) {$B$\\ $d \times 16$};
+\node[font=\small] (sc) at (85mm,-11mm) {$\times\,\alpha/r = 2$};
+\node[sum] (s) at (102mm,0) {$+$};
+\node (h) at (120mm,0) {$\vect{h} \in \R^{d}$};
+\draw[->] (x.east) -- ++(4mm,0) |- (w.west);
+\draw[->] (x.east) -- ++(4mm,0) |- (a.west);
+\draw[->] (a) -- node[above, font=\footnotesize]{$\R^{16}$} (b);
+\draw[->] (b) -- (sc);
+\draw[->] (sc.east) -| (s.south);
+\draw[->] (w.east) -| (s.north);
+\draw[->] (s) -- (h);
+\end{tikzpicture}
+\caption{Una capa lineal con LoRA. Solo $A$ y $B$ (naranja) se entrenan; $\vect{x}$ pasa por un
+cuello de botella de 16 dimensiones antes de volver a $\R^d$.}
+\label{fig:lora}
+\end{figure}
+
+\subsection*{9.1 Dimensiones de cada par $(B, A)$ con $r = 16$}
+Con $W_0 \in \R^{d \times k}$ (salida $\times$ entrada), $B \in \R^{d \times 16}$ y $A \in \R^{16 \times k}$:
+\begin{center}
+\begin{tabular}{lcccrr}
+\toprule
+Capa & $W_0$ ($d \times k$) & $B$ & $A$ & LoRA $r(d+k)$ & Completo $dk$ \\
+\midrule
+\texttt{q\_proj}    & $2048 \times 1024$ & $2048 \times 16$ & $16 \times 1024$ & 49\,152 & 2\,097\,152 \\
+\texttt{k\_proj}    & $1024 \times 1024$ & $1024 \times 16$ & $16 \times 1024$ & 32\,768 & 1\,048\,576 \\
+\texttt{v\_proj}    & $1024 \times 1024$ & $1024 \times 16$ & $16 \times 1024$ & 32\,768 & 1\,048\,576 \\
+\texttt{o\_proj}    & $1024 \times 2048$ & $1024 \times 16$ & $16 \times 2048$ & 49\,152 & 2\,097\,152 \\
+\midrule
+\texttt{gate\_proj} & $3072 \times 1024$ & $3072 \times 16$ & $16 \times 1024$ & 65\,536 & 3\,145\,728 \\
+\texttt{up\_proj}   & $3072 \times 1024$ & $3072 \times 16$ & $16 \times 1024$ & 65\,536 & 3\,145\,728 \\
+\texttt{down\_proj} & $1024 \times 3072$ & $1024 \times 16$ & $16 \times 3072$ & 65\,536 & 3\,145\,728 \\
+\midrule
+\textbf{Por bloque} & & & & \textbf{360\,448} & \textbf{15\,728\,640} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{9.2 Totales en los 28 bloques}
+\[
+\begin{aligned}
+\text{Solo atención (q, k, v, o):}\quad & 28 \cdot 163\,840 = 4\,587\,520 \approx 4.6\ \text{M} \\
+\text{Atención + MLP:}\quad & 28 \cdot 360\,448 = 10\,092\,544 \approx 10.1\ \text{M} \\
+\text{Pesos congelados de esas capas:}\quad & 28 \cdot 15\,728\,640 = 440\,401\,920 \approx 0.44 \times 10^9
+\end{aligned}
+\]
+La última cifra coincide con los parámetros de los bloques (sección~8.1): casi todo el modelo,
+fuera del embedding, vive en esas siete matrices por bloque. Adaptando las siete,
+\[
+\frac{10.1\ \text{M}}{0.6 \times 10^9} \approx 1.7\,\%, \qquad
+\frac{10.1\ \text{M}}{0.44 \times 10^9} \approx 2.3\,\%,
+\]
+es decir, el ``$\sim$1\,\%'' que suele citarse es un redondeo. El adaptador ocupa unos
+$10.1\ \text{M} \times 4\ \text{B} \approx 40\ \text{MB}$ en \texttt{float32}. El embedding
+$E$, las RMSNorm y la cabeza de salida quedan congelados.
+
+\subsection*{9.3 Efecto de $r$}
+Las formas de $W_0$ y de $BA$ no cambian; solo cambia qué tan delgadas son $B$ y $A$, y el
+total escala linealmente con $r$:
+\begin{center}
+\begin{tabular}{rrr}
+\toprule
+$r$ & Parámetros LoRA (7 capas $\times$ 28 bloques) & \% de $0.6 \times 10^9$ \\
+\midrule
+8  & 5\,046\,272  & 0.8\,\% \\
+16 & 10\,092\,544 & 1.7\,\% \\
+32 & 20\,185\,088 & 3.4\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Si la memoria no alcanza, QLoRA~\cite{dettmers2023qlora} guarda $W_0$ cuantizada a 4 bits y entrena
+la misma rama $BA$; las dimensiones de las tablas anteriores no cambian.
+
+\subsection*{9.4 Qué capas se adaptan: \texttt{target\_modules}}
+LoRA no fija a qué capas se aplica: se eligen por nombre en el parámetro \texttt{target\_modules}
+de \texttt{LoraConfig}~\cite{peft}. En \texttt{transformers}, cada bloque $l$ de Qwen3 tiene esta
+estructura (los nombres son los que busca \texttt{peft}):
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+Módulo en \texttt{model.model.layers[$l$]} & Tipo & ¿LoRA en el taller? \\
+\midrule
+\texttt{input\_layernorm} & RMSNorm (vector $\vect{g}$) & No \\
+\texttt{self\_attn.q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj} & Lineal ($W_0$) & Sí \\
+\texttt{self\_attn.q\_norm}, \texttt{k\_norm} & RMSNorm (QK-Norm) & No \\
+\texttt{post\_attention\_layernorm} & RMSNorm (vector $\vect{g}$) & No \\
+\texttt{mlp.gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj} & Lineal ($W_0$) & Sí \\
+\bottomrule
+\end{tabular}
+\end{center}
+Fuera de los bloques están \texttt{model.model.embed\_tokens} ($E$), la RMSNorm final y
+\texttt{lm\_head}, que comparte pesos con $E$; ninguno recibe LoRA. Las RMSNorm no la reciben
+porque sus pesos son vectores, no matrices: no hay nada que factorizar en rango bajo.
+
+La guía del taller~\cite{powell2026sprint} adapta los siete tipos de capa lineal. Como
+\texttt{peft} busca cada nombre en los 28 bloques, el modelo queda con
+$7 \times 28 = 196$ matrices $W_0$ congeladas, cada una con su propio par $(B, A)$ que se
+entrena por separado:
+\begin{verbatim}
+from peft import LoraConfig, get_peft_model
+
+config = LoraConfig(
+    r=16, lora_alpha=32, lora_dropout=0.05,
+    target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
+                    "gate_proj", "up_proj", "down_proj"],
+    task_type="CAUSAL_LM",
+)
+model = get_peft_model(model, config)
+model.print_trainable_parameters()   # debe reportar 10 092 544 entrenables
+\end{verbatim}
+
+\medskip
+\noindent\textbf{Verificación.} Si \texttt{print\_trainable\_parameters()} reporta
+$10\,092\,544$ parámetros entrenables (sección~9.2), la configuración quedó bien: cualquier otro
+número indica que falta o sobra un módulo en \texttt{target\_modules}. Con el modelo cargado,
+\texttt{print(model.model.layers[0])} muestra los siete módulos lineales con sus dimensiones.
+
+\medskip
+\noindent\textbf{Alternativa.} Si se adaptan solo las cuatro capas de la atención
+(\texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}), se entrenan $4\,587\,520$ parámetros, unos
+4.6\,M: el entrenamiento es más rápido, pero el MLP queda sin adaptar y el ajuste suele ser
+algo peor. Hu et al.~\cite{hu2022lora} adaptaron solo la atención; las implementaciones
+posteriores, como QLoRA~\cite{dettmers2023qlora}, encontraron que adaptar todas las capas
+lineales funciona mejor.
+
+\begin{thebibliography}{99}
+
+\bibitem{hu2022lora}
+E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang y W.~Chen.
+\newblock LoRA: Low-rank adaptation of large language models.
+\newblock En \emph{International Conference on Learning Representations (ICLR)}, 2022.
+\newblock arXiv:2106.09685.
+
+\bibitem{aghajanyan2021intrinsic}
+A.~Aghajanyan, S.~Gupta y L.~Zettlemoyer.
+\newblock Intrinsic dimensionality explains the effectiveness of language model fine-tuning.
+\newblock En \emph{Proceedings of ACL-IJCNLP}, 2021.
+\newblock arXiv:2012.13255.
+
+\bibitem{dettmers2023qlora}
+T.~Dettmers, A.~Pagnoni, A.~Holtzman y L.~Zettlemoyer.
+\newblock QLoRA: Efficient finetuning of quantized LLMs.
+\newblock En \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+\newblock arXiv:2305.14314.
+
+\bibitem{peft}
+S.~Mangrulkar, S.~Gugger, L.~Debut, Y.~Belkada, S.~Paul y B.~Bossan.
+\newblock PEFT: State-of-the-art parameter-efficient fine-tuning methods.
+\newblock Hugging Face, 2022.
+\newblock \url{https://github.com/huggingface/peft}.
+
+\bibitem{qwen3report}
+Qwen Team (A.~Yang et al.).
+\newblock Qwen3 technical report.
+\newblock arXiv:2505.09388, 2025.
+
+\bibitem{qwen3card}
+Qwen Team.
+\newblock Qwen3-0.6B (ficha del modelo).
+\newblock Hugging Face, 2025.
+\newblock \url{https://huggingface.co/Qwen/Qwen3-0.6B}.
+
+\bibitem{vaswani2017attention}
+A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N. Gomez, {\L}.~Kaiser e I.~Polosukhin.
+\newblock Attention is all you need.
+\newblock En \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2017.
+\newblock arXiv:1706.03762.
+
+\bibitem{sennrich2016bpe}
+R.~Sennrich, B.~Haddow y A.~Birch.
+\newblock Neural machine translation of rare words with subword units.
+\newblock En \emph{Proceedings of ACL}, 2016.
+\newblock arXiv:1508.07909.
+
+\bibitem{ainslie2023gqa}
+J.~Ainslie, J.~Lee-Thorp, M.~de~Jong, Y.~Zemlyanskiy, F.~Lebrón y S.~Sanghai.
+\newblock GQA: Training generalized multi-query transformer models from multi-head checkpoints.
+\newblock En \emph{Proceedings of EMNLP}, 2023.
+\newblock arXiv:2305.13245.
+
+\bibitem{shazeer2020glu}
+N.~Shazeer.
+\newblock GLU variants improve transformer.
+\newblock arXiv:2002.05202, 2020.
+
+\bibitem{elfwing2018silu}
+S.~Elfwing, E.~Uchibe y K.~Doya.
+\newblock Sigmoid-weighted linear units for neural network function approximation in reinforcement learning.
+\newblock \emph{Neural Networks}, 107:3--11, 2018.
+
+\bibitem{zhang2019rmsnorm}
+B.~Zhang y R.~Sennrich.
+\newblock Root mean square layer normalization.
+\newblock En \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2019.
+\newblock arXiv:1910.07467.
+
+\bibitem{henry2020qknorm}
+A.~Henry, P.~R. Dachapally, S.~S. Pawar e Y.~Chen.
+\newblock Query-key normalization for transformers.
+\newblock En \emph{Findings of EMNLP}, 2020.
+\newblock arXiv:2010.04245.
+
+\bibitem{su2024roformer}
+J.~Su, M.~Ahmed, Y.~Lu, S.~Pan, W.~Bo e Y.~Liu.
+\newblock RoFormer: Enhanced transformer with rotary position embedding.
+\newblock \emph{Neurocomputing}, 568:127063, 2024.
+\newblock arXiv:2104.09864.
+
+\bibitem{press2017tying}
+O.~Press y L.~Wolf.
+\newblock Using the output embedding to improve language models.
+\newblock En \emph{Proceedings of EACL}, 2017.
+\newblock arXiv:1608.05859.
+
+\bibitem{xiong2020prenorm}
+R.~Xiong, Y.~Yang, D.~He, K.~Zheng, S.~Zheng, C.~Xing, H.~Zhang, Y.~Lan, L.~Wang y T.-Y.~Liu.
+\newblock On layer normalization in the transformer architecture.
+\newblock En \emph{International Conference on Machine Learning (ICML)}, 2020.
+\newblock arXiv:2002.04745.
+
+\bibitem{he2016resnet}
+K.~He, X.~Zhang, S.~Ren y J.~Sun.
+\newblock Deep residual learning for image recognition.
+\newblock En \emph{IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}, 2016.
+
+\bibitem{pope2023inference}
+R.~Pope, S.~Douglas, A.~Chowdhery, J.~Devlin, J.~Bradbury, J.~Heek, K.~Xiao, S.~Agrawal y J.~Dean.
+\newblock Efficiently scaling transformer inference.
+\newblock En \emph{Proceedings of Machine Learning and Systems (MLSys)}, 2023.
+\newblock arXiv:2211.05102.
+
+\bibitem{powell2026sprint}
+J.~Powell.
+\newblock 10-hour CPU fine-tuning sprint: Qwen3-0.6B subject chatbot.
+\newblock Material del Costa Rica Big Data School 2026 (``From Tokens to Inference''), 8 de diciembre de 2026.
+
+\end{thebibliography}
+
+\end{document}

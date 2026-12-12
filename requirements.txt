@@ -1,0 +1,7 @@
+requests>=2.31
+networkx>=3.2
+matplotlib>=3.8
+numpy>=1.26
+scikit-learn>=1.4
+# optional: WordNet synonyms in notebooks/00_warmup_prompts.ipynb (round 4)
+nltk>=3.8

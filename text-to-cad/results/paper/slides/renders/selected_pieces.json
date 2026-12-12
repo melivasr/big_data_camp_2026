@@ -1,0 +1,56 @@
+{
+  "run": "20261211-1744-molab-completo (GGUF Q8_0)",
+  "run_base": "20261210-it2",
+  "pieces": [
+    {
+      "uid": "00631311",
+      "iou_aligned": 1.0,
+      "iou_base_aligned": 0.10141622118652469,
+      "gt": "stl/gt/00631311.stl",
+      "lora": "stl/lora/00631311.stl",
+      "base": "stl/base/00631311.stl",
+      "lora_aligned": "stl/al/00631311.stl",
+      "base_aligned": "stl/albase/00631311.stl"
+    },
+    {
+      "uid": "00714158",
+      "iou_aligned": 0.9948693233818513,
+      "iou_base_aligned": 0.5795917815478808,
+      "gt": "stl/gt/00714158.stl",
+      "lora": "stl/lora/00714158.stl",
+      "base": "stl/base/00714158.stl",
+      "lora_aligned": "stl/al/00714158.stl",
+      "base_aligned": "stl/albase/00714158.stl"
+    },
+    {
+      "uid": "00164242",
+      "iou_aligned": 0.6558045917305722,
+      "iou_base_aligned": 0.6149248972377016,
+      "gt": "stl/gt/00164242.stl",
+      "lora": "stl/lora/00164242.stl",
+      "base": "stl/base/00164242.stl",
+      "lora_aligned": "stl/al/00164242.stl",
+      "base_aligned": "stl/albase/00164242.stl"
+    },
+    {
+      "uid": "00311111",
+      "iou_aligned": 0.38401495206567166,
+      "iou_base_aligned": 0.3398072261304625,
+      "gt": "stl/gt/00311111.stl",
+      "lora": "stl/lora/00311111.stl",
+      "base": "stl/base/00311111.stl",
+      "lora_aligned": "stl/al/00311111.stl",
+      "base_aligned": "stl/albase/00311111.stl"
+    },
+    {
+      "uid": "00767914",
+      "iou_aligned": 0.2627986082115517,
+      "iou_base_aligned": 0.7085776414864987,
+      "gt": "stl/gt/00767914.stl",
+      "lora": "stl/lora/00767914.stl",
+      "base": "stl/base/00767914.stl",
+      "lora_aligned": "stl/al/00767914.stl",
+      "base_aligned": "stl/albase/00767914.stl"
+    }
+  ]
+}

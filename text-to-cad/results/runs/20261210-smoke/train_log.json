@@ -1,0 +1,77 @@
+{
+ "train_seconds": 17.964580059051514,
+ "n_train": 40,
+ "n_val": 10,
+ "steps_per_epoch": 3,
+ "best_checkpoint": "/home/asalas/big_data_camp_2026/text-to-cad/outputs/checkpoints/checkpoint-3",
+ "best_eval_loss": 0.9485950469970703,
+ "args": {
+  "model": "Qwen/Qwen3-1.7B",
+  "data_dir": "/home/asalas/big_data_camp_2026/text-to-cad/data",
+  "out": "/home/asalas/big_data_camp_2026/text-to-cad/outputs/lora",
+  "epochs": 1.0,
+  "lr": 0.0002,
+  "batch_size": 4,
+  "grad_accum": 4,
+  "max_len": 2048,
+  "rank": 16,
+  "evals_per_epoch": 4,
+  "seed": 42
+ },
+ "log_history": [
+  {
+   "loss": 1.3285651206970215,
+   "grad_norm": 3.894113540649414,
+   "learning_rate": 0.0,
+   "epoch": 0.4,
+   "step": 1
+  },
+  {
+   "eval_loss": 2.0266830921173096,
+   "eval_runtime": 0.5505,
+   "eval_samples_per_second": 18.167,
+   "eval_steps_per_second": 5.45,
+   "epoch": 0.4,
+   "step": 1
+  },
+  {
+   "loss": 1.2639223337173462,
+   "grad_norm": 3.6548244953155518,
+   "learning_rate": 0.0002,
+   "epoch": 0.8,
+   "step": 2
+  },
+  {
+   "eval_loss": 1.3310331106185913,
+   "eval_runtime": 0.5498,
+   "eval_samples_per_second": 18.19,
+   "eval_steps_per_second": 5.457,
+   "epoch": 0.8,
+   "step": 2
+  },
+  {
+   "loss": 0.6826416850090027,
+   "grad_norm": 2.1291980743408203,
+   "learning_rate": 0.0001,
+   "epoch": 1.0,
+   "step": 3
+  },
+  {
+   "eval_loss": 0.9485950469970703,
+   "eval_runtime": 0.5503,
+   "eval_samples_per_second": 18.171,
+   "eval_steps_per_second": 5.451,
+   "epoch": 1.0,
+   "step": 3
+  },
+  {
+   "train_runtime": 17.679,
+   "train_samples_per_second": 2.263,
+   "train_steps_per_second": 0.17,
+   "total_flos": 361276552396800.0,
+   "train_loss": 1.0917097131411235,
+   "epoch": 1.0,
+   "step": 3
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+corrida,paso,segundos
+m5-it2-n3500,"1. Preprocesamiento",7
+m5-it2-n3500,"2. STL de referencia (test)",15
+m5-it2-n3500,"3. Generación test, original",118
+m5-it2-n3500,"4. Ajuste LoRA (MLX)",9222
+m5-it2-n3500,"4b. Fusión del adaptador",4
+m5-it2-n3500,"5. Generación test, LoRA",252
+m5-it2-n3500,"6. Evaluación test (pareada)",32
+m5-it2-n3500,"7. Figuras",0

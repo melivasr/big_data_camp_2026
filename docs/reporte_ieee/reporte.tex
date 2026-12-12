@@ -1,0 +1,304 @@
+% Reporte corto en formato IEEE: Text-to-CadQuery con Qwen3-1.7B + LoRA
+% Costa Rica Big Data School 2026 (CeNAT / CNCA), equipo CADejos
+% Compilar desde esta carpeta: latexmk -pdf reporte.tex
+% Las figuras se leen de ../presentacion_final/figuras (las genera text-to-cad/src/slide_figures.py)
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noshorthands,es-nolists]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../presentacion_final/figuras/}}
+\hypersetup{pdftitle={Generación de código CAD con lenguaje natural},pdfauthor={Equipo CADejos}}
+
+% ---------------------------------------------------------------- colores y dibujos de la presentación
+\definecolor{bdverde}{HTML}{00AC6B}
+\definecolor{bdazul}{HTML}{2B3290}
+\definecolor{bdrojo}{HTML}{E32227}
+\definecolor{tinta}{HTML}{141414}
+\definecolor{gris}{HTML}{5F6B6D}
+\colorlet{piezaA}{bdazul!65!white}
+\colorlet{piezaB}{bdrojo!70!white}
+\newcommand{\cubo}[7]{%
+  \fill[#7] (#1,#2,#3) -- ++(#4,0,0) -- ++(0,#5,0) -- ++(-#4,0,0) -- cycle;
+  \fill[#7!60!white] (#1,#2+#5,#3) -- ++(#4,0,0) -- ++(0,0,#6) -- ++(-#4,0,0) -- cycle;
+  \fill[#7!75!black] (#1+#4,#2,#3) -- ++(0,0,#6) -- ++(0,#5,0) -- ++(0,0,-#6) -- cycle;
+  \draw[tinta,line width=0.5pt,line join=round] (#1,#2,#3) -- ++(#4,0,0) -- ++(0,#5,0) -- ++(-#4,0,0) -- cycle
+    (#1,#2+#5,#3) -- ++(0,0,#6) -- ++(#4,0,0) -- ++(0,-#5,0) -- ++(0,0,-#6);}
+\newcommand{\cuboluz}[6]{%
+  \draw[gris!70,dashed,line width=0.4pt] (#1,#2,#3) -- ++(#4,0,0) -- ++(0,#5,0) -- ++(-#4,0,0) -- cycle
+    (#1,#2+#5,#3) -- ++(0,0,#6) -- ++(#4,0,0) -- ++(0,-#5,0) -- ++(0,0,-#6);}
+\tikzset{iso/.style={x={(0.62cm,0cm)},y={(0cm,0.62cm)},z={(0.3cm,0.2cm)}}}
+
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{gris},xleftmargin=4pt,xrightmargin=4pt,
+  aboveskip=4pt,belowskip=2pt,showstringspaces=false}
+
+\addto\captionsspanish{\renewcommand{\figurename}{Fig.}}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+
+% salto de fila entre bloques de autores, con la segunda fila centrada
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}\hfill\mbox{}\par\mbox{}\hfill\begin{@IEEEauthorhalign}}
+\makeatother
+
+\begin{document}
+
+\title{Generación de código CAD con lenguaje natural\\mediante ajuste fino de Qwen3-1.7B con LoRA}
+
+\author{\IEEEauthorblockN{Aarón Salas Alvarado}
+\IEEEauthorblockA{\textit{Est. de Ingeniería Electrónica}\\
+Instituto Tecnológico de Costa Rica}
+\and
+\IEEEauthorblockN{Ana Melissa Vásquez Rojas}
+\IEEEauthorblockA{\textit{Est. de Ingeniería en Computadores}\\
+Instituto Tecnológico de Costa Rica}
+\and
+\IEEEauthorblockN{Alejandro Arroyo Valle}
+\IEEEauthorblockA{\textit{Est. de Maestría en Computación}\\
+Instituto Tecnológico de Costa Rica}
+\linebreakand
+\IEEEauthorblockN{Dylan Navarro Badilla}
+\IEEEauthorblockA{\textit{Físico}\\
+Universidad de Costa Rica}
+\and
+\IEEEauthorblockN{Marcelo Siles Lobo}
+\IEEEauthorblockA{\textit{Físico}\\
+Universidad de Costa Rica}}
+
+\maketitle
+
+\begin{abstract}
+Se estudia si un modelo de lenguaje pequeño puede convertir la descripción de una pieza en un programa CAD
+ejecutable. Se ajustó Qwen3-1.7B con LoRA sobre el dataset Text-to-CadQuery, con 400, 3\,500 y 93\,064
+muestras de entrenamiento y tres aceleradores distintos. Cada modelo se comparó con el original sobre las mismas
+50 piezas de prueba: se ejecuta el código generado y se mide la intersección sobre unión (IoU) entre el
+sólido obtenido y el de referencia. Con todo el dataset filtrado, los programas válidos pasan de 8\,\% a 92\,\% y
+la IoU de forma media, de 0,04 a 0,73. Con solo 400 muestras y unos 4 minutos de entrenamiento ya se alcanza 0,58.
+\end{abstract}
+
+\begin{IEEEkeywords}
+CAD, CadQuery, generación de código, LoRA, modelos de lenguaje, texto a CAD.
+\end{IEEEkeywords}
+
+\section{Introducción}
+Diseñar una pieza en CAD exige dominar una herramienta especializada. CadQuery~\cite{cadquery} permite describir
+sólidos paramétricos como programas de Python, de modo que el problema de pasar de texto a CAD se puede plantear como
+generación de código. Xie y Ju~\cite{xie2026} siguieron ese camino: construyeron el dataset
+Text-to-CadQuery y ajustaron con él varios modelos de lenguaje.
+
+Este trabajo, hecho por el equipo CADejos durante la Costa Rica Big Data School 2026, parte de una pregunta concreta:
+\emph{¿Qwen3-1.7B~\cite{qwen3}, ajustado con muestras de Text-to-CadQuery, genera piezas mejores que el modelo
+original sobre las mismas piezas?} También se mide cuánto aporta aumentar los datos de entrenamiento y qué se
+puede lograr con una laptop.
+
+\section{Metodología}
+
+\subsection{Datos}
+Text-to-CadQuery~\cite{ttcq_hf} reúne 175\,764 pares de descripción en inglés y programa CadQuery, y se
+construyó sobre Text2CAD~\cite{khan2024} y DeepCAD~\cite{wu2021}. Su división oficial tiene 158\,276 muestras de
+entrenamiento, 8\,744 de validación y 8\,744 de prueba. El preprocesamiento tiene cuatro pasos:
+\begin{enumerate}
+\item se quita la línea que exporta el sólido, porque su identificador no aparece en la descripción;
+\item se eliminan de entrenamiento los programas repetidos y los que aparecen en validación o prueba, comparando
+el código sin comentarios ni espacios;
+\item se conservan las muestras con $\le 384$ tokens de prompt y $\le 768$ de código;
+\item se ejecuta cada referencia de prueba y se excluyen las que fallan.
+\end{enumerate}
+Quedan 93\,064 muestras de entrenamiento.
+
+\subsection{Modelo y entrenamiento}
+La Fig.~\ref{fig:metodo} resume el método. LoRA~\cite{hu2022} congela los pesos originales $W_0$ y aprende solo una
+corrección de bajo rango, $W' = W_0 + \tfrac{\alpha}{r}BA$. Se usó $r=16$ y $\alpha=32$ en siete tipos de capas
+lineales (atención y red \emph{feed-forward}), con tasa de aprendizaje de $2\times10^{-4}$, decaimiento coseno y lote
+efectivo de 16. La pérdida es la entropía cruzada calculada solo sobre los tokens del código. Se entrenaron dos épocas, salvo con el dataset
+completo, donde se entrenó una. La generación es \emph{greedy}, con un máximo de 1\,024 tokens.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  caja/.style={draw,rounded corners=2pt,align=center,font=\footnotesize,line width=0.6pt,minimum height=0.95cm,inner sep=3pt},
+  f/.style={-{Latex[length=1.8mm]},line width=0.8pt,draw=tinta},node distance=3.2mm]
+\node[caja,draw=bdazul,fill=bdazul!8] (a) {Descripción\\en texto};
+\node[caja,fill=tinta,text=white,right=of a] (b) {\textbf{Qwen3-1.7B}\\+ LoRA};
+\node[caja,draw=bdverde,fill=bdverde!10,right=of b] (c) {Programa\\CadQuery};
+\node[caja,draw=gris,fill=black!5,right=of c] (d) {Ejecución\\e IoU};
+\draw[f] (a)--(b); \draw[f] (b)--(c); \draw[f] (c)--(d);
+\end{tikzpicture}
+\caption{Flujo del método: el modelo escribe el programa, que se ejecuta y se compara con la pieza de referencia.}
+\label{fig:metodo}
+\end{figure}
+
+Se reportan tres corridas (Tabla~\ref{tab:corridas}): en una partición de 40~GB de una NVIDIA A100, en una laptop Apple M5 con 16~GB de memoria
+unificada y en una NVIDIA RTX PRO 6000 Blackwell de 96~GB.
+
+\subsection{Evaluación}
+Para la pieza generada $A$ y la de referencia $B$,
+\begin{equation}
+\mathrm{IoU}(A,B)=\frac{V(A\cap B)}{V(A)+V(B)-V(A\cap B)},
+\label{eq:iou}
+\end{equation}
+donde $V$ es el volumen (Fig.~\ref{fig:iou}). Vale 1 si las piezas son idénticas y 0 si no se tocan. Un programa que no
+ejecuta cuenta como 0 y sigue en el promedio.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.85,every node/.style={transform shape}]
+  \node[font=\large] at (-0.15,0) {IoU\;=};
+  \begin{scope}[iso,shift={(1.05cm,0.25cm)}]
+    \cuboluz{0}{0}{0}{1}{1}{1}
+    \cuboluz{0.5}{-0.4}{0}{1}{1}{1}
+    \cubo{0.5}{0}{0}{0.5}{0.6}{1}{bdverde}
+  \end{scope}
+  \draw[tinta,line width=0.9pt] (0.85,0) -- (2.75,0);
+  \begin{scope}[iso,shift={(1.05cm,-1.45cm)}]
+    \cubo{0}{0}{0}{1}{1}{1}{piezaA}
+    \cubo{0.5}{-0.4}{0}{1}{1}{1}{piezaB}
+  \end{scope}
+  \node[anchor=west,align=left] at (2.95,0.6) {\textbf{intersección}: volumen compartido};
+  \node[anchor=west,align=left] at (2.95,-0.75) {\textbf{unión}: volumen total};
+  \fill[piezaA] (3.05,-1.45) rectangle ++(0.22,0.22); \node[anchor=west] at (3.3,-1.34) {referencia};
+  \fill[piezaB] (5.15,-1.45) rectangle ++(0.22,0.22); \node[anchor=west] at (5.4,-1.34) {generada};
+\end{tikzpicture}
+\caption{La IoU compara el volumen que comparten las dos piezas con el que ocupan en total.}
+\label{fig:iou}
+\end{figure}
+
+La descripción casi nunca dice dónde está la pieza ni cómo está orientada, así que la IoU directa castiga piezas con la forma correcta.
+Por eso se reporta la \emph{IoU de forma}: se centran ambas piezas, se prueban las 24 rotaciones del cubo
+y se conserva el mejor valor. No se cambia la escala, porque las medidas sí están en el texto.
+
+El siguiente código lo generó la corrida A100-400 para la pieza de prueba \#00905684, un cilindro:
+\par\vspace{1.5mm}\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+part_1 = (
+    cq.Workplane("XY")
+    .moveTo(0, 0)
+    .circle(0.3745)
+    .extrude(0.75)
+)
+part_1 = part_1.rotate((0, 0, 0), (1, 0, 0), 90) \
+               .translate((0, 0.75, 0))
+\end{lstlisting}
+\end{minipage}\par\vspace{1.5mm}\noindent
+La referencia usa \texttt{moveTo(0.3765, 0.3765)} y radio 0,3735. La forma es casi idéntica, pero está
+desplazada: la IoU directa es 0,10 y la de forma, 0,99.
+
+Todos los modelos se evalúan con las mismas 50 piezas. Los intervalos de confianza (IC) del 95\,\% se calculan por
+\emph{bootstrap}~\cite{efron1979} con 10\,000 remuestreos y la diferencia en programas válidos, con la prueba exacta de
+McNemar.
+
+\section{Resultados}
+
+\begin{table}[t]
+\caption{Corridas y resultados en 50 piezas de prueba}
+\label{tab:corridas}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Modelo & Muestras & Tiempo & Válidos & \multicolumn{2}{c}{IoU de forma (IC 95\,\%)}\\
+\midrule
+Original & -- & -- & 8\,\% & 0,04 & (0,01--0,09)\\
+A100-400 & 400 & 4 min & 94\,\% & 0,58 & (0,48--0,68)\\
+M5-3500 & 3\,500 & 2 h 34 min$^{a}$ & 90\,\% & 0,64 & (0,53--0,74)\\
+Blackwell-93k & 93\,064 & 2 h 44 min & 92\,\% & \textbf{0,73}$^{b}$ & (0,63--0,81)\\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+\parbox{\linewidth}{\scriptsize $^{a}$Incluye unos 18 min con el equipo en suspensión.
+$^{b}$Medida con el modelo publicado, cuantizado a 8 bits (GGUF).}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig5_outcome.pdf}
+\caption{Validez del código generado en las 50 piezas de prueba.}
+\label{fig:validez}
+\end{figure}
+
+\subsection{Validez del código}
+El modelo original casi nunca produce un programa que funcione: solo 4 de 50 (Fig.~\ref{fig:validez}). Con el dataset completo
+son 46 de 50. De las piezas en las que ambos difieren, 43 favorecen al modelo ajustado y una al original
+($p = 5{,}1\times10^{-12}$). La validez es alta en las tres corridas (90--94\,\%), incluso con 400 muestras: la sintaxis se
+aprende pronto.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig2b_iou_runs.pdf}
+\caption{IoU de forma media en 50 piezas, con IC del 95\,\%.}
+\label{fig:iou_runs}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.66\textwidth]{fig8_blender_renders.pdf}
+\caption{Referencia (gris), modelo original (rojo), modelo Blackwell-93k (azul) y superposición alineada. Los valores son IoU de forma.}
+\label{fig:renders}
+\end{figure*}
+
+\subsection{Calidad geométrica}
+La IoU de forma sí mejora con los datos (Fig.~\ref{fig:iou_runs}). Comparada pieza por pieza, la corrida Blackwell-93k supera
+al modelo original en 0,68 (IC 95\,\%: 0,57 a 0,79), a A100-400 en 0,15 (0,07 a 0,22) y a M5-3500 en 0,09 (0,04 a 0,15). Entre
+A100-400 y M5-3500 la diferencia es de 0,055 y no es concluyente ($-0{,}025$ a 0,137). La pérdida de validación sigue el mismo orden:
+termina en 0,180, 0,114 y 0,062 con 400, 3\,500 y 93\,064 muestras (Fig.~\ref{fig:perdida}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{fig1b_val_loss_runs.pdf}
+\caption{Pérdida de validación por época. La corrida en la M5 va a trazos.}
+\label{fig:perdida}
+\end{figure}
+
+Buscar la mejor de 24 rotaciones sube un poco la IoU aunque las formas no coincidan. Para medir ese efecto, cada pieza
+generada se comparó con la referencia de otra pieza: la IoU de forma fue de 0,12, muy por debajo de 0,73.
+
+\subsection{Ejemplos}
+La Fig.~\ref{fig:renders} muestra las cinco piezas en las que el modelo original sí generó un sólido en la corrida A100-400. No son
+una muestra representativa: en las otras 45 su programa falló. El modelo ajustado reproduce casi exactamente las dos
+primeras. En las dos últimas falla, y en la placa con muescas (\#00767914) el original obtiene una IoU mayor (0,71 contra 0,26).
+
+\section{Limitaciones}
+\begin{itemize}
+\item \textbf{Muestra pequeña}: con 50 piezas los intervalos son anchos, de unos $\pm 0{,}1$.
+\item \textbf{Piezas parecidas}: el filtro solo quita programas idénticos. En el dataset sin filtrar, el 45,8\,\% de las
+piezas de prueba tiene en entrenamiento un gemelo exacto o con números casi iguales, así que los resultados pueden ser
+optimistas. En un experimento aparte, con un ajuste más ligero y 30 piezas sin gemelo, la IoU de forma fue de 0,40, contra
+0,06 del original.
+\item \textbf{Corridas no equivalentes}: además de los datos, cambian el equipo, el software y el número de épocas. Las diferencias entre
+corridas no se deben atribuir solo a la cantidad de muestras.
+\item \textbf{Modelo cuantizado}: las salidas originales de Blackwell-93k no se guardaron. Su IoU de forma se midió
+regenerándolas con el modelo publicado en 8 bits, que produce la misma cantidad de programas válidos.
+\end{itemize}
+
+\section{Conclusiones}
+La respuesta a la pregunta es sí: Qwen3-1.7B ajustado con LoRA genera piezas mucho mejores que el modelo original
+sobre las mismas 50 piezas. Pocas muestras bastan para que escriba CadQuery válido, y con más datos mejora la geometría. El ajuste
+con 3\,500 muestras cabe en una laptop de 16~GB. Como trabajo futuro se propone evaluar con más piezas, todas
+sin gemelos en entrenamiento, y entrenar todas las corridas con el mismo equipo y el mismo número de épocas.
+
+\section*{Agradecimientos}
+Al CeNAT y al CNCA por la organización de la Costa Rica Big Data School 2026.
+
+\begin{thebibliography}{9}
+\bibitem{cadquery} CadQuery contributors, ``CadQuery: A Python parametric CAD scripting framework,'' GitHub. [En línea]. Disponible en: \url{https://github.com/CadQuery/cadquery}
+\bibitem{xie2026} H. Xie y F. Ju, ``Text-to-CadQuery: Automating CAD model generation from text with scalable large language models,'' \emph{IEEE Trans. Autom. Sci. Eng.}, 2026, doi: 10.1109/TASE.2026.3756050.
+\bibitem{qwen3} A. Yang \emph{et al.}, ``Qwen3 technical report,'' arXiv:2505.09388, 2025.
+\bibitem{ttcq_hf} H. Xie y F. Ju, ``Text-to-CadQuery dataset,'' Hugging Face. [En línea]. Disponible en: \url{https://huggingface.co/datasets/ricemonster/Text-to-CadQuery}
+\bibitem{khan2024} M. S. Khan \emph{et al.}, ``Text2CAD: Generating sequential CAD designs from beginner-to-expert level text prompts,'' en \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2024.
+\bibitem{wu2021} R. Wu, C. Xiao y C. Zheng, ``DeepCAD: A deep generative network for computer-aided design models,'' en \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2021.
+\bibitem{hu2022} E. J. Hu \emph{et al.}, ``LoRA: Low-rank adaptation of large language models,'' en \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2022.
+\bibitem{efron1979} B. Efron, ``Bootstrap methods: Another look at the jackknife,'' \emph{Ann. Statist.}, vol. 7, n.º 1, pp. 1--26, 1979.
+\end{thebibliography}
+
+\end{document}

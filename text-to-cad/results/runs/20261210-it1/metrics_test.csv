@@ -1,0 +1,51 @@
+uid,ejecuta_base,iou_base,error_base,ejecuta_lora,iou_lora,error_lora
+00739262,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',0,0.0,"SyntaxError: '(' was never closed (<string>, line 56)"
+00670180,0,0.0,"SyntaxError: '(' was never closed (<string>, line 4)",0,0.0,"SyntaxError: '(' was never closed (<string>, line 38)"
+00650988,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',1,0.6690562953975042,
+00865943,0,0.0,TypeError: 'float' object is not subscriptable,0,0.0,ValueError: sólido inválido
+00494016,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatShaded',0,0.0,ValueError: sólido inválido
+00129658,0,0.0,AttributeError: module 'cadquery' has no attribute 'Circle',1,0.06584072529060937,
+00546750,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',0,0.0,ValueError: sólido inválido
+00270779,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',1,0.668,
+00136609,0,0.0,AttributeError: 'Workplane' object has no attribute 'flatness',1,0.0,
+00007528,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',0,0.0,ValueError: sólido inválido
+00083886,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',1,0.015860105734038225,
+00767980,0,0.0,AttributeError: 'Workplane' object has no attribute 'square',0,0.0,ValueError: sólido inválido
+00536287,1,0.0,,1,0.1535207966053065,
+00305939,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordinateSystem',1,0.5419032414901915,
+00047996,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangularL',1,0.18784614086452758,
+00227367,0,0.0,AttributeError: 'Workplane' object has no attribute 'basis',1,0.8180641335479317,
+00490671,0,0.0,TypeError: Workplane.rotate() missing 2 required positional arguments: 'axisEndPoint' and 'angleDegrees',1,0.04086632135984202,
+00440003,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',1,0.8701633155781626,
+00839101,1,0.005709076842814228,,1,0.2987530820508135,
+00780112,0,0.0,AttributeError: 'Workplane' object has no attribute 'trapezoid',1,0.04830131452870166,
+00509010,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',1,0.0008167853039020134,
+00378692,0,0.0,AttributeError: 'Workplane' object has no attribute 'square',1,0.0,
+00684487,0,0.0,AttributeError: 'Workplane' object has no attribute 'cylindrical',1,0.489543929819991,
+00051216,1,0.06632831504715014,,1,0.13558894428133467,
+00103537,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',1,0.024691805024427093,
+00485129,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',1,0.8331163044729284,
+00513250,1,0.039320703351615374,,1,0.7336627568209415,
+00418887,0,0.0,Standard_ConstructionError: BRepSweep_Translation::Constructor,1,0.5714285714285712,
+00515907,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',1,0.031462075475600614,
+00045136,0,0.0,TypeError: Workplane.rotate() missing 1 required positional argument: 'angleDegrees',1,0.0017754591686262031,
+00660940,1,0.03236501841559605,,1,0.10419734144310026,
+00236759,0,0.0,TypeError: Workplane.rotate() missing 1 required positional argument: 'angleDegrees',1,0.9356871062316762,
+00281542,0,0.0,AttributeError: 'Workplane' object has no attribute 'scale',1,0.0,
+00270871,0,0.0,"ValueError: Supported names are ['XY', 'YZ', 'ZX', 'XZ', 'YX', 'ZY', 'front', 'back', 'left', 'right', 'top', 'bottom']",1,0.7732741422222223,
+00948128,0,0.0,AttributeError: module 'cadquery' has no attribute 'CoordSys',1,0.01850400517104235,
+00784614,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',1,0.20461634008281981,
+00612564,0,0.0,TypeError: 'float' object is not subscriptable,1,0.014883864315076004,
+00597133,0,0.0,TypeError: 'float' object is not subscriptable,1,0.5867891037786841,
+00471387,0,0.0,AttributeError: 'Workplane' object has no attribute 'rectangular',0,0.0,ValueError: sólido inválido
+00961814,1,0.06658802985481233,,0,0.0,StdFail_NotDone: BRep_API: command not done
+00721691,1,0.03602718122671725,,1,0.1218369420975098,
+00446108,0,0.0,AttributeError: 'Workplane' object has no attribute 'round',1,0.16021756297294495,
+00297376,1,3.5843851923370898e-09,,1,3.615417496643709e-09,
+00769357,0,0.0,AttributeError: module 'cadquery' has no attribute 'cube',0,0.0,StdFail_NotDone: BRep_API: command not done
+00818127,0,0.0,AttributeError: 'Workplane' object has no attribute 'new',1,0.37274849457323633,
+00892622,0,0.0,AttributeError: 'Workplane' object has no attribute 'round',1,0.0,
+00092294,0,0.0,AttributeError: 'Sketch' object has no attribute 'extrude',0,0.0,ValueError: sólido inválido
+00206291,0,0.0,AttributeError: 'Workplane' object has no attribute 'boundedRect',1,0.33305667536163147,
+00257289,0,0.0,AttributeError: module 'cadquery' has no attribute 'pi',1,0.4678482850325089,
+00802368,0,0.0,TypeError: Workplane.rotate() missing 1 required positional argument: 'angleDegrees',0,0.0,"SyntaxError: '(' was never closed (<string>, line 62)"
